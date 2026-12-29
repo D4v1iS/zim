@@ -155,49 +155,46 @@ a {
 }
 
 .orb-1 {
-  width: 720px;
-  height: 720px;
-  top: -280px;
-  left: 6%;
-  background: radial-gradient(circle, var(--primary-soft) 0%, transparent 68%);
-  animation: orbDriftA 24s ease-in-out infinite alternate;
+  width: 760px;
+  height: 760px;
+  top: -260px;
+  left: 4%;
+  background: radial-gradient(circle, var(--primary-glow) 0%, var(--primary-soft) 35%, transparent 70%);
+  opacity: 0.72;
+  animation: orbDriftA 18s ease-in-out infinite alternate;
 }
 
 .orb-2 {
-  width: 640px;
-  height: 640px;
-  top: 16%;
-  right: -200px;
-  background: radial-gradient(circle, rgba(139, 92, 246, 0.13) 0%, transparent 68%);
-  animation: orbDriftB 28s ease-in-out infinite alternate;
+  width: 680px;
+  height: 680px;
+  top: 14%;
+  right: -180px;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.22) 0%, transparent 68%);
+  animation: orbDriftB 22s ease-in-out infinite alternate;
 }
 
 .orb-3 {
-  width: 680px;
-  height: 680px;
-  bottom: -260px;
-  left: 22%;
-  background: radial-gradient(circle, rgba(6, 182, 212, 0.1) 0%, transparent 68%);
-  animation: orbDriftC 32s ease-in-out infinite alternate;
+  width: 700px;
+  height: 700px;
+  bottom: -240px;
+  left: 20%;
+  background: radial-gradient(circle, rgba(6, 182, 212, 0.17) 0%, transparent 68%);
+  animation: orbDriftC 25s ease-in-out infinite alternate;
 }
 
 @keyframes orbDriftA {
-  0% { transform: translate3d(-45px, 0, 0); }
-  50% { transform: translate3d(75px, 45px, 0); }
-  100% { transform: translate3d(20px, -25px, 0); }
+  0% { transform: translate3d(-60px, 0, 0); }
+  50% { transform: translate3d(95px, 60px, 0); }
+  100% { transform: translate3d(25px, -35px, 0); }
 }
 @keyframes orbDriftB {
-  0% { transform: translate3d(0, -30px, 0); }
-  50% { transform: translate3d(-90px, 55px, 0); }
-  100% { transform: translate3d(-40px, 110px, 0); }
+  0% { transform: translate3d(0, -40px, 0); }
+  50% { transform: translate3d(-110px, 75px, 0); }
+  100% { transform: translate3d(-45px, 130px, 0); }
 }
 @keyframes orbDriftC {
-  0% { transform: translate3d(-55px, 20px, 0); }
-  100% { transform: translate3d(95px, -55px, 0); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ambient-orb { animation: none !important; }
+  0% { transform: translate3d(-75px, 25px, 0); }
+  100% { transform: translate3d(115px, -75px, 0); }
 }
 
 .ambient-canvas {

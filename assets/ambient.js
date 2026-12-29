@@ -1,5 +1,6 @@
 /* ==========================================================================
-   Ultra-Smooth GPU/Canvas Living Background (60–144Hz, Zero DOM Thrash)
+   Smooth Animated Background — Floating Geometric Shapes, Orbitals & Lattice
+   60–144Hz Delta-Time Engine (Zero Blur Shaders, Zero DOM Reads in Loop)
    ========================================================================== */
 (function () {
   "use strict";
@@ -13,11 +14,32 @@
     ruby: [244, 63, 94],
   };
 
+  const SECONDARY_RGB = {
+    blue: [139, 92, 246],
+    cyan: [59, 130, 246],
+    emerald: [6, 182, 212],
+    purple: [236, 72, 153],
+    gold: [249, 115, 22],
+    ruby: [168, 85, 247],
+  };
+
   const TAU = Math.PI * 2;
-  const LINK_DIST = 140;
+  const LINK_DIST = 155;
   const LINK_DIST_SQ = LINK_DIST * LINK_DIST;
-  const MOUSE_DIST = 145;
+  const MOUSE_DIST = 170;
   const MOUSE_DIST_SQ = MOUSE_DIST * MOUSE_DIST;
+
+  function drawPolygon(ctx, sides, radius) {
+    ctx.beginPath();
+    for (let i = 0; i < sides; i++) {
+      const a = (i / sides) * TAU;
+      const px = Math.cos(a) * radius;
+      const py = Math.sin(a) * radius;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
 
   function initAmbient() {
     if (document.getElementById("ambientStage")) return;
@@ -34,32 +56,33 @@
     `;
     document.body.prepend(stage);
 
-    const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion) return;
-
     const canvas = document.getElementById("ambientCanvas");
     const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
 
-    let w = 0, h = 0, dpr = 1, resizeQueued = false;
+    let w = window.innerWidth;
+    let h = window.innerHeight;
+    let dpr = 1;
+    let resizeQueued = false;
     const mouse = { x: -9999, y: -9999 };
 
-    // Cached theme palette (updated only on attribute change — ZERO DOM reads in render loop)
-    let cr = 59, cg = 130, cb = 246;
-    let nodeFillStyle = "rgba(59, 130, 246, 0.27)";
-    let lineAlpha = 0.12;
+    // Cached colors (updated only when theme/accent attributes change)
+    let pRgb = ACCENT_RGB.blue;
+    let sRgb = SECONDARY_RGB.blue;
+    let isLight = false;
+    let coreFill = "";
+    let haloFill = "";
+    let lineAlpha = 0.22;
 
     function syncPalette() {
       const root = document.documentElement;
       const accent = root.getAttribute("data-accent") || "blue";
-      const isLight = root.getAttribute("data-theme") === "light";
-      const rgb = ACCENT_RGB[accent] || ACCENT_RGB.blue;
-      cr = rgb[0];
-      cg = rgb[1];
-      cb = rgb[2];
-      const baseAlpha = isLight ? 0.2 : 0.27;
-      lineAlpha = isLight ? 0.08 : 0.125;
-      nodeFillStyle = `rgba(${cr}, ${cg}, ${cb}, ${baseAlpha})`;
+      isLight = root.getAttribute("data-theme") === "light";
+      pRgb = ACCENT_RGB[accent] || ACCENT_RGB.blue;
+      sRgb = SECONDARY_RGB[accent] || SECONDARY_RGB.blue;
+      coreFill = `rgba(${pRgb[0]}, ${pRgb[1]}, ${pRgb[2]}, ${isLight ? 0.46 : 0.58})`;
+      haloFill = `rgba(${pRgb[0]}, ${pRgb[1]}, ${pRgb[2]}, ${isLight ? 0.1 : 0.14})`;
+      lineAlpha = isLight ? 0.17 : 0.23;
     }
 
     syncPalette();
@@ -109,14 +132,42 @@
       { passive: true }
     );
 
-    const count = Math.min(28, Math.max(16, Math.floor((w * h) / 48000)));
-    const nodes = Array.from({ length: count }, () => ({
-      x: Math.random() * w,
-      y: Math.random() * h,
-      vx: (Math.random() - 0.5) * 0.32,
-      vy: (Math.random() - 0.5) * 0.32,
-      r: 1.35 + Math.random() * 1.45,
-    }));
+    // 1. Floating Geometric Elements (Hexagons, Atomic Orbitals, Diamonds, Crosses)
+    const shapeTypes = ["hex", "orbital", "diamond", "triangle", "plus"];
+    const shapeCount = Math.min(18, Math.max(11, Math.floor((w * h) / 78000)));
+    const shapes = Array.from({ length: shapeCount }, (_, idx) => {
+      const kind = shapeTypes[idx % shapeTypes.length];
+      const speed = 0.24 + Math.random() * 0.34;
+      const dir = Math.random() * TAU;
+      return {
+        kind,
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vx: Math.cos(dir) * speed,
+        vy: Math.sin(dir) * speed,
+        size: kind === "plus" ? 9 + Math.random() * 7 : 18 + Math.random() * 24,
+        rot: Math.random() * TAU,
+        vRot: (Math.random() - 0.5) * 0.012,
+        orbitAngle: Math.random() * TAU,
+        vOrbit: (Math.random() < 0.5 ? 1 : -1) * (0.014 + Math.random() * 0.014),
+        secondary: idx % 3 === 1,
+        alpha: 0.22 + Math.random() * 0.16,
+      };
+    });
+
+    // 2. Floating Lattice Particles with Interactive Bonds
+    const nodeCount = Math.min(28, Math.max(16, Math.floor((w * h) / 48000)));
+    const nodes = Array.from({ length: nodeCount }, () => {
+      const speed = 0.32 + Math.random() * 0.38;
+      const dir = Math.random() * TAU;
+      return {
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vx: Math.cos(dir) * speed,
+        vy: Math.sin(dir) * speed,
+        r: 1.8 + Math.random() * 1.5,
+      };
+    });
 
     let lastTime = performance.now();
 
@@ -125,13 +176,89 @@
       lastTime = now;
 
       if (!document.hidden) {
-        // Frame-rate independent delta (normalized to 60fps = 1.0, clamped on tab wakeup)
         const dt = Math.min(2.2, Math.max(0.2, elapsed / 16.667));
         ctx.clearRect(0, 0, w, h);
 
-        // 1. Update positions & batch all node circles into ONE single draw call
+        // --- A. Draw Drifting & Rotating Geometric Shapes ---
+        for (let i = 0; i < shapeCount; i++) {
+          const s = shapes[i];
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.rot += s.vRot * dt;
+          s.orbitAngle += s.vOrbit * dt;
+
+          const pad = s.size + 24;
+          if (s.x < -pad) s.x = w + pad;
+          else if (s.x > w + pad) s.x = -pad;
+          if (s.y < -pad) s.y = h + pad;
+          else if (s.y > h + pad) s.y = -pad;
+
+          // Gentle interactive drift away from cursor
+          const dxm = s.x - mouse.x;
+          const dym = s.y - mouse.y;
+          const dmSq = dxm * dxm + dym * dym;
+          if (dmSq > 1 && dmSq < MOUSE_DIST_SQ) {
+            const dm = Math.sqrt(dmSq);
+            const push = (1 - dm / MOUSE_DIST) * 0.55 * dt;
+            s.x += (dxm / dm) * push;
+            s.y += (dym / dm) * push;
+          }
+
+          const c = s.secondary ? sRgb : pRgb;
+          const strokeA = isLight ? s.alpha * 0.85 : s.alpha;
+          const fillA = isLight ? strokeA * 0.11 : strokeA * 0.13;
+
+          ctx.save();
+          ctx.translate(s.x, s.y);
+          ctx.rotate(s.rot);
+          ctx.strokeStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${strokeA.toFixed(3)})`;
+          ctx.fillStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${fillA.toFixed(3)})`;
+          ctx.lineWidth = 1.35;
+
+          if (s.kind === "hex") {
+            drawPolygon(ctx, 6, s.size);
+            ctx.fill();
+            ctx.stroke();
+          } else if (s.kind === "diamond") {
+            drawPolygon(ctx, 4, s.size * 0.88);
+            ctx.fill();
+            ctx.stroke();
+          } else if (s.kind === "triangle") {
+            drawPolygon(ctx, 3, s.size * 0.86);
+            ctx.fill();
+            ctx.stroke();
+          } else if (s.kind === "orbital") {
+            // Outer orbital ring + central nucleus + orbiting electron dot
+            ctx.beginPath();
+            ctx.arc(0, 0, s.size, 0, TAU);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(0, 0, 2.3, 0, TAU);
+            ctx.fillStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${(strokeA * 1.15).toFixed(3)})`;
+            ctx.fill();
+
+            const ex = Math.cos(s.orbitAngle) * s.size;
+            const ey = Math.sin(s.orbitAngle) * s.size;
+            ctx.beginPath();
+            ctx.arc(ex, ey, 2.8, 0, TAU);
+            ctx.fill();
+          } else {
+            // Minimalist blueprint '+' mark
+            const half = s.size;
+            ctx.beginPath();
+            ctx.moveTo(-half, 0);
+            ctx.lineTo(half, 0);
+            ctx.moveTo(0, -half);
+            ctx.lineTo(0, half);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // --- B. Update & Batch-Draw Glowing Lattice Nodes (Halo + Core, Zero shadowBlur) ---
         ctx.beginPath();
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < nodeCount; i++) {
           const n = nodes[i];
           n.x += n.vx * dt;
           n.y += n.vy * dt;
@@ -146,23 +273,33 @@
           const dmSq = dxm * dxm + dym * dym;
           if (dmSq > 1 && dmSq < MOUSE_DIST_SQ) {
             const dm = Math.sqrt(dmSq);
-            const push = (1 - dm / MOUSE_DIST) * 0.32 * dt;
+            const push = (1 - dm / MOUSE_DIST) * 0.45 * dt;
             n.x += (dxm / dm) * push;
             n.y += (dym / dm) * push;
           }
 
+          const hr = n.r * 3.1;
+          ctx.moveTo(n.x + hr, n.y);
+          ctx.arc(n.x, n.y, hr, 0, TAU);
+        }
+        ctx.fillStyle = haloFill;
+        ctx.fill();
+
+        ctx.beginPath();
+        for (let i = 0; i < nodeCount; i++) {
+          const n = nodes[i];
           ctx.moveTo(n.x + n.r, n.y);
           ctx.arc(n.x, n.y, n.r, 0, TAU);
         }
-        ctx.fillStyle = nodeFillStyle;
+        ctx.fillStyle = coreFill;
         ctx.fill();
 
-        // 2. Squared-distance culled lattice bonds
-        ctx.lineWidth = 1;
-        const rgbPrefix = `rgba(${cr},${cg},${cb},`;
-        for (let i = 0; i < count; i++) {
+        // --- C. Connecting Crystal Bonds ---
+        ctx.lineWidth = 1.05;
+        const rgbPrefix = `rgba(${pRgb[0]},${pRgb[1]},${pRgb[2]},`;
+        for (let i = 0; i < nodeCount; i++) {
           const n = nodes[i];
-          for (let j = i + 1; j < count; j++) {
+          for (let j = i + 1; j < nodeCount; j++) {
             const m = nodes[j];
             const dx = n.x - m.x;
             const dy = n.y - m.y;
