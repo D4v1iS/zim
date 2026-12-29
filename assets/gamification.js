@@ -104,15 +104,34 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.users) && parsed.users.length > 0) {
+          const u0 = parsed.users[0];
+          const isLegacyAutoDefault =
+            !parsed.onboarded &&
+            parsed.users.length === 1 &&
+            u0.name === "Dávid" &&
+            (u0.xp || 0) === 0 &&
+            Object.keys(u0.zim?.items || {}).length === 0 &&
+            Object.keys(u0.zap?.items || {}).length === 0;
+          if (isLegacyAutoDefault) {
+            const reset = {
+              colorMode: parsed.colorMode || "dark",
+              onboarded: false,
+              activeUserId: null,
+              users: [],
+            };
+            saveStore(reset);
+            return reset;
+          }
+          parsed.onboarded = true;
           return parsed;
         }
       }
     } catch (_) {}
-    const defUser = createFreshUser("Dávid", "⚡");
     const initial = {
       colorMode: "dark",
-      activeUserId: defUser.id,
-      users: [defUser],
+      onboarded: false,
+      activeUserId: null,
+      users: [],
     };
     saveStore(initial);
     return initial;
@@ -125,8 +144,12 @@
   }
 
   const STORE = loadStore();
+  const GUEST_PLACEHOLDER = createFreshUser("—", "⚡");
 
   function getActiveUser() {
+    if (!STORE.users.length) {
+      return GUEST_PLACEHOLDER;
+    }
     let u = STORE.users.find((x) => x.id === STORE.activeUserId);
     if (!u) {
       u = STORE.users[0];
@@ -548,8 +571,85 @@
     };
   }
 
+  /* -------------------- MANDATORY FIRST-VISIT NAME ONBOARDING -------------------- */
+  function ensureOnboarded(onReady) {
+    if (STORE.onboarded && STORE.users.length > 0) {
+      return true;
+    }
+    document.body.classList.add("is-onboarding");
+    let modal = document.getElementById("onboardingModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "onboardingModal";
+      modal.className = "modal-backdrop";
+      document.body.appendChild(modal);
+    }
+    const ico = window.Icon ? window.Icon("sparkles", 24) : "⚡";
+    const arr = window.Icon ? window.Icon("arrowRight", 18) : "→";
+
+    modal.classList.remove("hidden");
+    modal.innerHTML = `
+      <div class="modal-box" style="max-width:420px;text-align:center;padding:32px 28px">
+        <div class="brand-mark" style="width:52px;height:52px;border-radius:16px;margin:0 auto 16px">
+          ${ico}
+        </div>
+        <h2 style="font-size:21px;font-weight:800;letter-spacing:-0.02em;margin-bottom:6px">Nastav si svoje meno</h2>
+        <p class="muted-sm" style="font-size:13.5px;margin-bottom:22px">
+          Zadaj meno alebo prezývku, pod ktorou sa ti bude ukladať level, odmeny a progress.
+        </p>
+        <input
+          type="text"
+          id="onboardNameInput"
+          class="inp-text"
+          style="width:100%;font-size:15px;padding:13px 15px;text-align:center;font-weight:600;margin-bottom:14px"
+          placeholder="Tvoje meno alebo prezývka..."
+          maxlength="24"
+          autocomplete="off"
+        />
+        <button class="btn btn-primary btn-cta-lg" id="onboardStartBtn" disabled>
+          <span>Pokračovať</span>
+          ${arr}
+        </button>
+      </div>
+    `;
+
+    const inp = document.getElementById("onboardNameInput");
+    const btn = document.getElementById("onboardStartBtn");
+
+    function submit() {
+      const val = inp.value.trim();
+      if (!val) return;
+      const nu = createFreshUser(val, "⚡");
+      STORE.users = [nu];
+      STORE.activeUserId = nu.id;
+      STORE.onboarded = true;
+      saveStore(STORE);
+      document.body.classList.remove("is-onboarding");
+      modal.remove();
+      applyAppearance();
+      if (onReady) onReady();
+    }
+
+    inp.oninput = () => {
+      btn.disabled = inp.value.trim().length === 0;
+    };
+    inp.onkeydown = (e) => {
+      if (e.key === "Enter" && inp.value.trim().length > 0) {
+        e.preventDefault();
+        submit();
+      }
+    };
+    btn.onclick = submit;
+    setTimeout(() => inp.focus(), 40);
+    return false;
+  }
+
   /* -------------------- USER PROFILE SWITCHER MODAL -------------------- */
   function openProfileModal(onChanged) {
+    if (!STORE.onboarded || !STORE.users.length) {
+      ensureOnboarded(onChanged);
+      return;
+    }
     let modal = document.getElementById("profileManagerModal");
     if (!modal) {
       modal = document.createElement("div");
@@ -593,9 +693,9 @@
                     </div>
                     <div style="display:flex;gap:6px">
                       ${
-                        !isAct
-                          ? `<button class="btn btn-primary btn-sm" data-switchuser="${u.id}">Prepnúť</button>`
-                          : ""
+                        isAct
+                          ? `<button class="btn btn-secondary btn-sm" data-renameuser="${u.id}">Premenovať</button>`
+                          : `<button class="btn btn-primary btn-sm" data-switchuser="${u.id}">Prepnúť</button>`
                       }
                       ${
                         STORE.users.length > 1
@@ -664,6 +764,19 @@
         draw();
         if (onChanged) onChanged();
       };
+
+      modal.querySelectorAll("[data-renameuser]").forEach((b) => {
+        b.onclick = () => {
+          const target = STORE.users.find((x) => x.id === b.dataset.renameuser);
+          if (!target) return;
+          const next = prompt("Zadaj nové meno profilu:", target.name);
+          if (!next || !next.trim()) return;
+          target.name = next.trim().slice(0, 24);
+          saveStore(STORE);
+          draw();
+          if (onChanged) onChanged();
+        };
+      });
 
       modal.querySelectorAll("[data-switchuser]").forEach((b) => {
         b.onclick = () => {
@@ -752,6 +865,7 @@
     showToast,
     applyAppearance,
     toggleColorMode,
+    ensureOnboarded,
     openProfileModal,
     escapeHtml,
     renderTex,

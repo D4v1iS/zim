@@ -1614,5 +1614,9 @@
     });
   }
 
-  document.addEventListener("DOMContentLoaded", () => { initEvents(); render(); });
+  document.addEventListener("DOMContentLoaded", () => {
+    initEvents();
+    render();
+    H.ensureOnboarded(render);
+  });
 })();

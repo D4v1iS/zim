@@ -657,5 +657,6 @@
     document.getElementById("userProfileBtn").onclick = () => H.openProfileModal(render);
     document.getElementById("themeToggleBtn").onclick = () => { H.toggleColorMode(); syncTopbar(); };
     render();
+    H.ensureOnboarded(render);
   });
 })();
