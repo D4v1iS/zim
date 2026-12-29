@@ -34,6 +34,7 @@
     quiz: null,
     fcCat: "all",
     fcFilter: "all",
+    fcPickerOpen: false,
     fcDeck: [],
     fcIndex: 0,
     fcFlipped: false,
@@ -854,32 +855,48 @@
     if (!STATE.fcDeck.length && STATE.fcFilter === "all" && STATE.fcCat === "all") initFlashcardsDeck();
     const deck = STATE.fcDeck;
     const card = deck[STATE.fcIndex] || null;
+    const activeCatLabel =
+      STATE.fcCat === "all" ? "Všetky témy" : `${getCat(STATE.fcCat).num} ${shortTitle(getCat(STATE.fcCat))}`;
 
     let html = `
       <div class="study-wrap">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px">
-          <div class="seg-group" style="display:inline-grid;min-width:290px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+          <div class="seg-group" style="display:inline-grid;min-width:270px">
             <button class="seg-btn ${STATE.fcFilter === "all" ? "active" : ""}" style="padding:7px 12px;font-size:12.5px" data-fcflt="all">Všetky</button>
             <button class="seg-btn ${STATE.fcFilter === "unmastered" ? "active" : ""}" style="padding:7px 12px;font-size:12.5px" data-fcflt="unmastered">Neovládané</button>
             <button class="seg-btn ${STATE.fcFilter === "weak" ? "active" : ""}" style="padding:7px 12px;font-size:12.5px" data-fcflt="weak">Slabé</button>
           </div>
           <div style="display:flex;align-items:center;gap:8px">
+            <button class="pill-tab ${STATE.fcCat !== "all" || STATE.fcPickerOpen ? "active" : ""}" id="fcToggleTopicsBtn" style="display:inline-flex;align-items:center;gap:6px">
+              ${I("grid", 14)} <span>${H.escapeHtml(activeCatLabel)}</span>
+            </button>
             <span class="meta-pill">${card ? `${STATE.fcIndex + 1} / ${deck.length}` : "0"}</span>
             <button class="icon-btn" id="fcShuffleBtn" title="Premiešať">${I("rotate", 15)}</button>
           </div>
         </div>
 
-        <div class="pill-tabs" style="margin-bottom:10px">
-          <button class="pill-tab ${STATE.fcCat === "all" ? "active" : ""}" data-fccat="all">Všetky témy</button>
-          ${DATA.categories
-            .map(
-              (c) =>
-                `<button class="pill-tab ${STATE.fcCat === c.id ? "active" : ""}" data-fccat="${c.id}">${H.escapeHtml(c.num)} ${H.escapeHtml(
-                  shortTitle(c)
-                )}</button>`
-            )
-            .join("")}
-        </div>
+        ${
+          STATE.fcPickerOpen
+            ? `
+            <div class="picker-grid" style="margin-bottom:14px">
+              <button class="pick-tile ${STATE.fcCat === "all" ? "on" : ""}" data-fccat="all">
+                <span class="pick-num">1–12</span>
+                <span>Všetky témy</span>
+              </button>
+              ${DATA.categories
+                .map(
+                  (c) => `
+                  <button class="pick-tile ${STATE.fcCat === c.id ? "on" : ""}" data-fccat="${c.id}">
+                    <span class="pick-num">${H.escapeHtml(c.num)}</span>
+                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${H.escapeHtml(shortTitle(c))}</span>
+                  </button>
+                `
+                )
+                .join("")}
+            </div>
+          `
+            : ""
+        }
     `;
 
     if (!card) {
@@ -940,8 +957,17 @@
     root.querySelectorAll("[data-fcflt]").forEach((b) => {
       b.onclick = () => { STATE.fcFilter = b.dataset.fcflt; initFlashcardsDeck(); render(); };
     });
+    document.getElementById("fcToggleTopicsBtn")?.addEventListener("click", () => {
+      STATE.fcPickerOpen = !STATE.fcPickerOpen;
+      render();
+    });
     root.querySelectorAll("[data-fccat]").forEach((b) => {
-      b.onclick = () => { STATE.fcCat = b.dataset.fccat; initFlashcardsDeck(); render(); };
+      b.onclick = () => {
+        STATE.fcCat = b.dataset.fccat;
+        STATE.fcPickerOpen = false;
+        initFlashcardsDeck();
+        render();
+      };
     });
     document.getElementById("fcShuffleBtn")?.addEventListener("click", () => {
       initFlashcardsDeck();

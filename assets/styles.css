@@ -927,43 +927,60 @@ input.inp-text:focus {
 .explain-box.ok { border-color: var(--success-border); }
 .explain-box.bad { border-color: var(--danger-border); }
 
-/* 3D FLASHCARD */
+/* 3D FLASHCARD — OPAQUE & ZERO BACKFACE BLEED */
 .flashcard-scene {
   perspective: 1300px;
   width: 100%;
-  min-height: 310px;
   margin: 14px 0 16px;
   cursor: pointer;
 }
 .flashcard-inner {
   position: relative;
+  display: grid;
   width: 100%;
   min-height: 310px;
-  transition: transform 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.4s cubic-bezier(0.45, 0.05, 0.55, 0.95);
   transform-style: preserve-3d;
 }
 .flashcard-inner.is-flipped {
   transform: rotateY(180deg);
 }
 .flashcard-face {
-  position: absolute;
-  inset: 0;
+  grid-area: 1 / 1;
+  min-height: 310px;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  transform: rotateY(0deg) translateZ(1px);
   border-radius: 22px;
-  background: var(--bg-surface);
-  backdrop-filter: blur(14px);
+  background-color: var(--bg-surface-solid);
+  background-image: radial-gradient(ellipse 80% 55% at 50% 0%, var(--primary-soft), transparent);
   border: 1px solid var(--border-strong);
   box-shadow: var(--inner-glow), var(--card-shadow);
   padding: 28px 32px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  overflow-y: auto;
+  gap: 18px;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.01s linear 0.2s, visibility 0s linear 0.2s;
 }
-.flashcard-back {
-  transform: rotateY(180deg);
+.flashcard-inner.is-flipped > .flashcard-face:not(.flashcard-back) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.flashcard-face.flashcard-back {
+  transform: rotateY(180deg) translateZ(1px);
   border-color: var(--primary);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.flashcard-inner.is-flipped > .flashcard-face.flashcard-back {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 .fc-question {
   font-size: 18.5px;
@@ -1139,9 +1156,8 @@ kbd {
 .pill-tabs {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 4px;
 }
 .pill-tab {
   padding: 7px 13px;
