@@ -3,51 +3,37 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ZAP Podstránka — Karel &amp; Jazyk C | FEI TUKE</title>
-  <meta name="description" content="Oddelená podstránka pre predmet ZAP (FEI TUKE): písanie kódu v C, A/B/C kvíz, 3D flashcards, Infinite Run a sledovanie progresu." />
+  <title>ZAP — Karel &amp; Jazyk C</title>
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
   <link rel="stylesheet" href="assets/styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <div class="brand" id="zapBrandHome" title="Prehľad ZAP">
-      <div class="brand-logo">💻</div>
-      <div>
-        <div class="brand-title">ZAP Podstránka</div>
-        <span class="brand-sub">FEI TUKE • Karel the Robot &amp; Programovanie v C</span>
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <span class="brand" id="zapBrandHome">ZAP</span>
+        <a href="index.html" class="subpage-link" title="Späť na hlavnú stránku ZIM">← ZIM</a>
       </div>
-    </div>
 
-    <nav class="main-nav" id="zapNav">
-      <button class="nav-pill active" data-view="home">🏠 Okruhy ZAP</button>
-      <button class="nav-pill" data-view="trainer">⌨️ Tréning &amp; Kvíz</button>
-      <button class="nav-pill" data-view="flashcards">🃏 Flashcards</button>
-      <button class="nav-pill" data-view="infinite">♾️ Infinite Run</button>
-      <button class="nav-pill" data-view="progress">📊 ZAP Progress</button>
-    </nav>
+      <nav class="main-nav" id="zapNav">
+        <button class="nav-link active" data-view="home">Prehľad</button>
+        <button class="nav-link" data-view="trainer">Tréning</button>
+        <button class="nav-link" data-view="flashcards">Flashcards</button>
+        <button class="nav-link" data-view="infinite">Infinite</button>
+        <button class="nav-link" data-view="progress">Progress</button>
+      </nav>
 
-    <div class="topbar-right">
-      <div class="currency-pill" title="Nazbierané kryštály">
-        <span>💎</span>
-        <span id="topCrystals">0</span>
+      <div class="topbar-right">
+        <button class="profile-trigger" id="userProfileBtn" title="Prepnúť profil">
+          <span id="topUserName">Študent</span>
+          <span class="lvl-tag" id="topUserLvl">Lv. 1</span>
+        </button>
+        <button class="icon-btn" id="themeToggleBtn" title="Prepnúť vzhľad">◐</button>
       </div>
-      <button class="user-chip" id="userProfileBtn" title="Prepnúť alebo vytvoriť používateľa">
-        <span class="user-avatar-sm" id="topUserAvatar">⚡</span>
-        <span class="user-chip-info">
-          <span class="user-chip-name" id="topUserName">Študent</span>
-          <span class="user-chip-lvl" id="topUserLvl">Lv. 1</span>
-        </span>
-      </button>
-      <a href="index.html" class="subpage-switch" title="Návrat na hlavnú stránku ZIM">
-        ← Späť na ZIM
-      </a>
-      <button class="icon-btn" id="themeToggleBtn" title="Prepnúť Tmavý / Svetlý režim">☀️</button>
     </div>
   </header>
 
-  <main class="container" id="zapRoot">
-    <div style="padding:40px;text-align:center" class="muted-sm">Načítavam ZAP podstránku...</div>
-  </main>
+  <main class="container" id="zapRoot"></main>
 
   <script src="vendor/katex/katex.min.js"></script>
   <script src="data/zap_data.js"></script>

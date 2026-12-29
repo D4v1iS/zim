@@ -3,53 +3,39 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ZIM Trenažér — Kvíz, Flashcards &amp; Infinite Run | FEI TUKE</title>
-  <meta name="description" content="Interaktívny teoretický trenažér ZIM (FEI TUKE): A/B/C kvízy, 40-otázkový skúškový test s časovačom, 3D flashcards, Infinite Run, levelovanie a sledovanie progresu." />
+  <title>ZIM — Teória, Kvíz &amp; Flashcards</title>
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
   <link rel="stylesheet" href="assets/styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <div class="brand" id="brandHome" title="Späť na prehľad ZIM">
-      <div class="brand-logo">🔬</div>
-      <div>
-        <div class="brand-title">ZIM Study Hub</div>
-        <span class="brand-sub">FEI TUKE • Teória &amp; Vzorce (Témy 1–12)</span>
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <span class="brand" id="brandHome">ZIM</span>
+        <a href="zap.html" class="subpage-link" title="Oddelená podstránka pre ZAP">ZAP ↗</a>
       </div>
-    </div>
 
-    <nav class="main-nav" id="mainNav">
-      <button class="nav-pill active" data-view="home">🏠 Prehľad</button>
-      <button class="nav-pill" data-view="quiz_setup">🅰️ Kvíz &amp; Test 40</button>
-      <button class="nav-pill" data-view="flashcards">🃏 Flashcards</button>
-      <button class="nav-pill" data-view="infinite">♾️ Infinite Run</button>
-      <button class="nav-pill" data-view="progress">📊 Môj Progress</button>
-      <button class="nav-pill" data-view="rewards">🏆 Odmeny</button>
-      <button class="nav-pill" data-view="cheatsheet">📐 Ťahák</button>
-    </nav>
+      <nav class="main-nav" id="mainNav">
+        <button class="nav-link active" data-view="home">Prehľad</button>
+        <button class="nav-link" data-view="quiz_setup">Kvíz</button>
+        <button class="nav-link" data-view="flashcards">Flashcards</button>
+        <button class="nav-link" data-view="infinite">Infinite</button>
+        <button class="nav-link" data-view="progress">Progress</button>
+        <button class="nav-link" data-view="rewards">Odmeny</button>
+        <button class="nav-link" data-view="cheatsheet">Vzorce</button>
+      </nav>
 
-    <div class="topbar-right">
-      <div class="currency-pill" id="crystalsPill" title="Kryštály — klikni pre Obchod odmien">
-        <span>💎</span>
-        <span id="topCrystals">0</span>
+      <div class="topbar-right">
+        <button class="profile-trigger" id="userProfileBtn" title="Prepnúť alebo vytvoriť profil">
+          <span id="topUserName">Študent</span>
+          <span class="lvl-tag" id="topUserLvl">Lv. 1</span>
+        </button>
+        <button class="icon-btn" id="themeToggleBtn" title="Prepnúť svetlý / tmavý vzhľad">◐</button>
       </div>
-      <button class="user-chip" id="userProfileBtn" title="Prepnúť alebo vytvoriť používateľa">
-        <span class="user-avatar-sm" id="topUserAvatar">⚡</span>
-        <span class="user-chip-info">
-          <span class="user-chip-name" id="topUserName">Študent</span>
-          <span class="user-chip-lvl" id="topUserLvl">Lv. 1</span>
-        </span>
-      </button>
-      <a href="zap.html" class="subpage-switch" title="Otvoriť oddelenú podstránku pre predmet ZAP">
-        💻 ZAP →
-      </a>
-      <button class="icon-btn" id="themeToggleBtn" title="Prepnúť Tmavý / Svetlý režim">☀️</button>
     </div>
   </header>
 
-  <main class="container" id="appRoot">
-    <div style="padding:40px;text-align:center" class="muted-sm">Načítavam ZIM Study Hub...</div>
-  </main>
+  <main class="container" id="appRoot"></main>
 
   <script src="vendor/katex/katex.min.js"></script>
   <script src="data/zim_data.js"></script>
