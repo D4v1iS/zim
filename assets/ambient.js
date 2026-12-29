@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Minimalist Floating Background — Pure Simple Shapes (Circles & Rounded Squares)
-   Ultra-Smooth 60–144Hz Delta-Time Canvas (Zero Clutter, Zero Blur Shaders)
+   Living Ambient Background — Original Floating Dots & Delicate Connecting Lines
+   Smooth 60–144Hz Delta-Time Engine (Always Active, Zero DOM Reads in Loop)
    ========================================================================== */
 (function () {
   "use strict";
@@ -14,33 +14,11 @@
     ruby: [244, 63, 94],
   };
 
-  const SECONDARY_RGB = {
-    blue: [139, 92, 246],
-    cyan: [59, 130, 246],
-    emerald: [6, 182, 212],
-    purple: [236, 72, 153],
-    gold: [249, 115, 22],
-    ruby: [168, 85, 247],
-  };
-
   const TAU = Math.PI * 2;
-  const MOUSE_DIST = 160;
+  const LINK_DIST = 145;
+  const LINK_DIST_SQ = LINK_DIST * LINK_DIST;
+  const MOUSE_DIST = 150;
   const MOUSE_DIST_SQ = MOUSE_DIST * MOUSE_DIST;
-
-  function drawRoundedSquare(ctx, half, radius) {
-    const r = Math.min(radius, half);
-    ctx.beginPath();
-    ctx.moveTo(-half + r, -half);
-    ctx.lineTo(half - r, -half);
-    ctx.quadraticCurveTo(half, -half, half, -half + r);
-    ctx.lineTo(half, half - r);
-    ctx.quadraticCurveTo(half, half, half - r, half);
-    ctx.lineTo(-half + r, half);
-    ctx.quadraticCurveTo(-half, half, -half, half - r);
-    ctx.lineTo(-half, -half + r);
-    ctx.quadraticCurveTo(-half, -half, -half + r, -half);
-    ctx.closePath();
-  }
 
   function initAmbient() {
     if (document.getElementById("ambientStage")) return;
@@ -67,16 +45,20 @@
     let resizeQueued = false;
     const mouse = { x: -9999, y: -9999 };
 
-    let pRgb = ACCENT_RGB.blue;
-    let sRgb = SECONDARY_RGB.blue;
-    let isLight = false;
+    let cr = 59, cg = 130, cb = 246;
+    let baseAlpha = 0.34;
+    let lineAlpha = 0.14;
 
     function syncPalette() {
       const root = document.documentElement;
       const accent = root.getAttribute("data-accent") || "blue";
-      isLight = root.getAttribute("data-theme") === "light";
-      pRgb = ACCENT_RGB[accent] || ACCENT_RGB.blue;
-      sRgb = SECONDARY_RGB[accent] || SECONDARY_RGB.blue;
+      const isLight = root.getAttribute("data-theme") === "light";
+      const rgb = ACCENT_RGB[accent] || ACCENT_RGB.blue;
+      cr = rgb[0];
+      cg = rgb[1];
+      cb = rgb[2];
+      baseAlpha = isLight ? 0.24 : 0.34;
+      lineAlpha = isLight ? 0.09 : 0.145;
     }
 
     syncPalette();
@@ -126,32 +108,15 @@
       { passive: true }
     );
 
-    // Only 3 super-clean simple forms: soft filled dots, thin rings, rounded squares
-    const types = ["dot", "ring", "box"];
-    const count = Math.min(20, Math.max(13, Math.floor((w * h) / 68000)));
-    const items = Array.from({ length: count }, (_, idx) => {
-      const kind = types[idx % types.length];
-      const speed = 0.2 + Math.random() * 0.28;
-      const dir = Math.random() * TAU;
-      const size =
-        kind === "dot"
-          ? 3.5 + Math.random() * 4.5
-          : kind === "ring"
-          ? 14 + Math.random() * 24
-          : 13 + Math.random() * 19;
-      return {
-        kind,
-        x: Math.random() * w,
-        y: Math.random() * h,
-        vx: Math.cos(dir) * speed,
-        vy: Math.sin(dir) * speed,
-        size,
-        rot: Math.random() * TAU,
-        vRot: (Math.random() - 0.5) * 0.006,
-        secondary: idx % 3 === 1,
-        alpha: 0.16 + Math.random() * 0.14,
-      };
-    });
+    const count = Math.min(38, Math.max(22, Math.floor((w * h) / 36000)));
+    const nodes = Array.from({ length: count }, () => ({
+      x: Math.random() * w,
+      y: Math.random() * h,
+      vx: (Math.random() - 0.5) * 0.36,
+      vy: (Math.random() - 0.5) * 0.36,
+      r: 1.4 + Math.random() * 1.8,
+      phase: Math.random() * TAU,
+    }));
 
     let lastTime = performance.now();
 
@@ -163,55 +128,51 @@
         const dt = Math.min(2.2, Math.max(0.2, elapsed / 16.667));
         ctx.clearRect(0, 0, w, h);
 
+        const rgbPrefix = `rgba(${cr},${cg},${cb},`;
+
         for (let i = 0; i < count; i++) {
-          const it = items[i];
-          it.x += it.vx * dt;
-          it.y += it.vy * dt;
-          it.rot += it.vRot * dt;
+          const n = nodes[i];
+          n.x += n.vx * dt;
+          n.y += n.vy * dt;
 
-          const pad = it.size + 28;
-          if (it.x < -pad) it.x = w + pad;
-          else if (it.x > w + pad) it.x = -pad;
-          if (it.y < -pad) it.y = h + pad;
-          else if (it.y > h + pad) it.y = -pad;
+          if (n.x < -30) n.x = w + 30;
+          else if (n.x > w + 30) n.x = -30;
+          if (n.y < -30) n.y = h + 30;
+          else if (n.y > h + 30) n.y = -30;
 
-          const dxm = it.x - mouse.x;
-          const dym = it.y - mouse.y;
+          const dxm = n.x - mouse.x;
+          const dym = n.y - mouse.y;
           const dmSq = dxm * dxm + dym * dym;
           if (dmSq > 1 && dmSq < MOUSE_DIST_SQ) {
             const dm = Math.sqrt(dmSq);
-            const push = (1 - dm / MOUSE_DIST) * 0.4 * dt;
-            it.x += (dxm / dm) * push;
-            it.y += (dym / dm) * push;
+            const push = (1 - dm / MOUSE_DIST) * 0.35 * dt;
+            n.x += (dxm / dm) * push;
+            n.y += (dym / dm) * push;
           }
 
-          const c = it.secondary ? sRgb : pRgb;
-          const a = isLight ? it.alpha * 0.85 : it.alpha;
+          const pulse = 0.72 + 0.28 * Math.sin(now * 0.0015 + n.phase);
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.r, 0, TAU);
+          ctx.fillStyle = rgbPrefix + (baseAlpha * pulse).toFixed(3) + ")";
+          ctx.fill();
+        }
 
-          if (it.kind === "dot") {
-            ctx.beginPath();
-            ctx.arc(it.x, it.y, it.size, 0, TAU);
-            ctx.fillStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${(a * 0.95).toFixed(3)})`;
-            ctx.fill();
-          } else if (it.kind === "ring") {
-            ctx.beginPath();
-            ctx.arc(it.x, it.y, it.size, 0, TAU);
-            ctx.fillStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${(a * 0.14).toFixed(3)})`;
-            ctx.strokeStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a.toFixed(3)})`;
-            ctx.lineWidth = 1.3;
-            ctx.fill();
-            ctx.stroke();
-          } else {
-            ctx.save();
-            ctx.translate(it.x, it.y);
-            ctx.rotate(it.rot);
-            drawRoundedSquare(ctx, it.size, it.size * 0.34);
-            ctx.fillStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${(a * 0.14).toFixed(3)})`;
-            ctx.strokeStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a.toFixed(3)})`;
-            ctx.lineWidth = 1.3;
-            ctx.fill();
-            ctx.stroke();
-            ctx.restore();
+        ctx.lineWidth = 1;
+        for (let i = 0; i < count; i++) {
+          const n = nodes[i];
+          for (let j = i + 1; j < count; j++) {
+            const m = nodes[j];
+            const dx = n.x - m.x;
+            const dy = n.y - m.y;
+            const dSq = dx * dx + dy * dy;
+            if (dSq < LINK_DIST_SQ) {
+              const a = (1 - Math.sqrt(dSq) / LINK_DIST) * lineAlpha;
+              ctx.beginPath();
+              ctx.moveTo(n.x, n.y);
+              ctx.lineTo(m.x, m.y);
+              ctx.strokeStyle = rgbPrefix + a.toFixed(3) + ")";
+              ctx.stroke();
+            }
           }
         }
       }
