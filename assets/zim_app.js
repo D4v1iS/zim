@@ -1,20 +1,36 @@
 /* ==========================================================================
-   ZIM Minimalist Study App — Clean UI, Quiz (ABC + Timer + 40 Exam),
-   Flashcards, Infinite Run, XP/Rewards & Per-User Progress
+   ZIM — Modern Graphical Minimalist Study App (Topics 1–12 Only)
+   Quiz (ABC + Timer + 40 Exam), 3D Flashcards, Infinite Run, XP & Progress
    ========================================================================== */
 (function () {
   "use strict";
 
   const H = window.StudyHub;
   const DATA = window.ZIM_DATA;
+  const I = window.Icon;
+  const Ring = window.ProgressRing;
+
+  const SHORT_TITLES = {
+    zim_01: "Atóm & kryštály",
+    zim_02: "Vodiče",
+    zim_03: "Kovy & zliatiny",
+    zim_04: "Supravodivosť",
+    zim_05: "Magnetické mat.",
+    zim_06: "Izolanty",
+    zim_07: "Keramiky",
+    zim_08: "Plošné spoje",
+    zim_09: "Kvapaliny",
+    zim_10: "Plyny",
+    zim_11: "Polovodiče",
+  };
 
   const STATE = {
     view: "home",
     selectedCats: new Set(),
-    quizSource: "all",
-    quizCount: "40",
-    timerMode: "countdown",
-    feedbackMode: "instant",
+    quizSource: "all", // 'all' | 'weak' | 'selected'
+    quizCount: "40",   // '10' | '20' | '40' | 'all'
+    timerMode: "countdown", // 'countdown' | 'stopwatch' | 'none'
+    feedbackMode: "end",    // 'instant' | 'end'
     quiz: null,
     fcCat: "all",
     fcFilter: "all",
@@ -22,12 +38,17 @@
     fcIndex: 0,
     fcFlipped: false,
     infConfigMode: "survival",
-    infCat: "all",
+    infScope: "all", // 'all' | 'pick'
+    infCat: "zim_01",
     infRun: null,
     cheatQuery: "",
     cheatSec: "all",
     timerId: null,
   };
+
+  function shortTitle(cat) {
+    return SHORT_TITLES[cat.id] || cat.title;
+  }
 
   function shuffle(arr) {
     const a = arr.slice();
@@ -67,21 +88,15 @@
         if (!rec.lastOk || rec.fail > rec.ok) weakCount++;
       }
     }
+    const pct = qs.length ? Math.round((mastered / qs.length) * 100) : 0;
     const accuracy = totalAttempts > 0 ? Math.round((totalOk / totalAttempts) * 100) : null;
-    let dot = "dot-new", label = "Netrénované";
+    let color = "var(--border-strong)";
     if (seen > 0) {
-      if (accuracy >= 80 && mastered >= Math.ceil(qs.length * 0.5)) {
-        dot = "dot-strong";
-        label = `${accuracy} %`;
-      } else if (accuracy < 60 || weakCount >= 3) {
-        dot = "dot-weak";
-        label = `${accuracy} %`;
-      } else {
-        dot = "dot-mid";
-        label = `${accuracy} %`;
-      }
+      if (accuracy >= 80 && pct >= 50) color = "var(--success)";
+      else if (accuracy < 60 || weakCount >= 3) color = "var(--danger)";
+      else color = "var(--primary)";
     }
-    return { total: qs.length, mastered, seen, accuracy, weakCount, dot, label };
+    return { total: qs.length, mastered, seen, pct, accuracy, weakCount, color };
   }
 
   function getWeakQuestions(u) {
@@ -115,6 +130,12 @@
     document.getElementById("topUserName").textContent = u.name;
     document.getElementById("topUserLvl").textContent = `Lv. ${lv.level}`;
 
+    const brandIcon = document.getElementById("brandMarkIcon");
+    if (brandIcon && !brandIcon.innerHTML) brandIcon.innerHTML = I("sparkles", 16);
+
+    const themeBtn = document.getElementById("themeToggleBtn");
+    if (themeBtn) themeBtn.innerHTML = H.STORE.colorMode === "dark" ? I("sun", 16) : I("moon", 16);
+
     document.querySelectorAll("#mainNav .nav-link").forEach((btn) => {
       const v = btn.dataset.view;
       const isQuiz = ["quiz_setup", "quiz_run", "quiz_result"].includes(STATE.view) && v === "quiz_setup";
@@ -141,7 +162,9 @@
     }
   }
 
-  /* -------------------- HOME -------------------- */
+  /* ==========================================================================
+     HOME — Graphical Bento Grid & Visual Chapter Tiles
+     ========================================================================== */
   function renderHome(root) {
     const u = H.getActiveUser();
     const lv = H.getLevelInfo(u.xp);
@@ -149,85 +172,95 @@
     const totalMastered = DATA.questions.filter((q) => u.zim.items[q.id]?.lastOk && u.zim.items[q.id]?.ok > 0).length;
 
     root.innerHTML = `
-      <section class="status-strip">
-        <div class="status-user">
+      <section class="hero-profile">
+        <div class="hp-left">
+          ${Ring(lv.pct, 54, 5, "var(--primary)", `Lv.${lv.level}`)}
           <div>
-            <div style="font-weight:600;font-size:14.5px">
-              ${H.escapeHtml(u.name)}
-              <span class="muted-sm" style="font-weight:400"> · ${H.escapeHtml(lv.rankTitle)}</span>
-            </div>
-            <div class="status-xp-wrap">
-              <div class="xp-track"><div class="xp-fill" style="width:${lv.pct}%"></div></div>
-            </div>
+            <div style="font-size:16px;font-weight:800;letter-spacing:-0.01em">${H.escapeHtml(u.name)}</div>
+            <div class="muted-sm">${H.escapeHtml(lv.rankTitle)} · ${lv.currentXp}/${lv.neededXp} XP</div>
           </div>
         </div>
-        <div class="status-metrics">
-          <span>Level <span class="metric-val">${lv.level}</span> <span class="muted-sm">(${lv.currentXp}/${lv.neededXp} XP)</span></span>
-          <span>Ovládané <span class="metric-val">${totalMastered}/${DATA.questions.length}</span></span>
-          <span style="cursor:pointer" id="goRewardsLink">Kryštály <span class="metric-val">${u.crystals} 💎</span></span>
+
+        <div class="hp-stats">
+          <div class="stat-pill" title="Celkové XP">
+            <span style="color:var(--primary);display:inline-flex">${I("zap", 15)}</span>
+            <span>${u.xp} XP</span>
+          </div>
+          <div class="stat-pill" title="Zvládnuté teoretické otázky">
+            <span style="color:var(--success);display:inline-flex">${I("target", 15)}</span>
+            <span>${totalMastered}/${DATA.questions.length}</span>
+          </div>
+          <div class="stat-pill" id="goRewardsLink" style="cursor:pointer" title="Obchod a odmeny">
+            <span style="color:#a78bfa;display:inline-flex">${I("gem", 15)}</span>
+            <span>${u.crystals}</span>
+          </div>
         </div>
       </section>
 
-      <section class="modes-grid">
-        <div class="mode-card primary-card" id="quickExam40">
-          <div>
-            <div class="mode-title">Skúškový test (40 otázok)</div>
-            <div class="mode-desc">A/B/C · časový limit 30 min · známka A–FX</div>
+      <section class="bento-modes">
+        <div class="bento-card featured" id="quickExam40">
+          <div class="bento-icon ico-blue">${I("exam", 22)}</div>
+          <div class="bento-body">
+            <div class="bento-title">Skúška · 40 otázok</div>
+            <div class="bento-sub">30 minút · známka A–FX</div>
           </div>
-          <span class="mode-arrow">→</span>
+          <span class="bento-arrow">${I("arrowRight", 18)}</span>
         </div>
 
-        <div class="mode-card" id="quickCustomQuiz">
-          <div>
-            <div class="mode-title">Vlastný A/B/C kvíz</div>
-            <div class="mode-desc">Výber tém, počtu otázok a merania času</div>
+        <div class="bento-card" id="quickCustomQuiz">
+          <div class="bento-icon ico-violet">${I("sliders", 22)}</div>
+          <div class="bento-body">
+            <div class="bento-title">Vlastný kvíz</div>
+            <div class="bento-sub">Počet otázok, časovač a témy</div>
           </div>
-          <span class="mode-arrow">→</span>
+          <span class="bento-arrow">${I("arrowRight", 18)}</span>
         </div>
 
-        <div class="mode-card" id="quickFlashcards">
-          <div>
-            <div class="mode-title">Flashcards</div>
-            <div class="mode-desc">Otáčacie kartičky na rýchlu teóriu</div>
+        <div class="bento-card" id="quickFlashcards">
+          <div class="bento-icon ico-emerald">${I("layers", 22)}</div>
+          <div class="bento-body">
+            <div class="bento-title">Kartičky</div>
+            <div class="bento-sub">3D flashcards na rýchlu teóriu</div>
           </div>
-          <span class="mode-arrow">→</span>
+          <span class="bento-arrow">${I("arrowRight", 18)}</span>
         </div>
 
-        <div class="mode-card" id="quickInfinite">
-          <div>
-            <div class="mode-title">Infinite Run</div>
-            <div class="mode-desc">Nekonečné otázky a combo XP · rekord ${u.zim.bestInfinite || 0}</div>
+        <div class="bento-card" id="quickInfinite">
+          <div class="bento-icon ico-amber">${I("infinity", 22)}</div>
+          <div class="bento-body">
+            <div class="bento-title">Infinite Run</div>
+            <div class="bento-sub">Combo XP · rekord ${u.zim.bestInfinite || 0}</div>
           </div>
-          <span class="mode-arrow">→</span>
+          <span class="bento-arrow">${I("arrowRight", 18)}</span>
         </div>
       </section>
 
-      <div class="section-head">
-        <span class="section-title">Témy 1 – 12 (${DATA.questions.length} teoretických otázok)</span>
+      <div class="sec-header">
+        <span class="sec-label">Témy 1 – 12</span>
         ${
           weakQs.length > 0
-            ? `<button class="btn btn-danger btn-sm" id="quickWeakBtn">Precvičiť slabé otázky (${weakQs.length})</button>`
-            : `<span class="muted-sm">Kliknutím na tému spustíš kvíz</span>`
+            ? `<button class="btn btn-danger btn-sm" id="quickWeakBtn">${I("target", 14)} Slabé miesta (${weakQs.length})</button>`
+            : `<span class="muted-sm">Kliknutím na kartu spustíš tému</span>`
         }
       </div>
 
-      <div class="list-card">
+      <div class="chapter-tiles">
         ${DATA.categories
           .map((cat) => {
             const st = getUserTopicStats(u, cat.id);
-            const pct = Math.round((st.mastered / st.total) * 100);
             return `
-              <div class="topic-row">
-                <div class="topic-left" data-catquiz="${cat.id}">
-                  <span class="topic-idx">${H.escapeHtml(cat.num)}</span>
-                  <span class="topic-title">${H.escapeHtml(cat.title)}</span>
+              <div class="ch-tile" data-catquiz="${cat.id}" title="${H.escapeHtml(cat.title)}">
+                <div class="ch-tile-top">
+                  <span class="ch-num">${H.escapeHtml(cat.num)}</span>
+                  ${Ring(st.pct, 36, 3.5, st.color, st.seen ? `${st.pct}%` : "—")}
                 </div>
-                <div class="topic-right">
-                  <button class="btn btn-ghost btn-sm" data-catfc="${cat.id}">Kartičky</button>
-                  <span class="dot ${st.dot}" title="${st.label}"></span>
-                  <div class="mini-progress"><div class="mini-progress-fill" style="width:${pct}%"></div></div>
-                  <span class="topic-count">${st.mastered}/${st.total}</span>
+                <div style="padding-right:26px">
+                  <div class="ch-name">${H.escapeHtml(shortTitle(cat))}</div>
+                  <div class="muted-sm" style="font-size:11.8px;margin-top:2px">${st.mastered}/${st.total} otázok</div>
                 </div>
+                <button class="ch-fc-mini" data-catfc="${cat.id}" title="Kartičky: ${H.escapeHtml(shortTitle(cat))}">
+                  ${I("layers", 15)}
+                </button>
               </div>
             `;
           })
@@ -237,7 +270,13 @@
 
     document.getElementById("goRewardsLink").onclick = () => { STATE.view = "rewards"; render(); };
     document.getElementById("quickExam40").onclick = () => startExam40();
-    document.getElementById("quickCustomQuiz").onclick = () => { STATE.view = "quiz_setup"; render(); };
+    document.getElementById("quickCustomQuiz").onclick = () => {
+      STATE.quizCount = "20";
+      STATE.timerMode = "stopwatch";
+      STATE.feedbackMode = "instant";
+      STATE.view = "quiz_setup";
+      render();
+    };
     document.getElementById("quickFlashcards").onclick = () => {
       STATE.fcCat = "all"; STATE.fcFilter = "all"; initFlashcardsDeck(); STATE.view = "flashcards"; render();
     };
@@ -250,101 +289,203 @@
       el.onclick = () => {
         const cid = el.dataset.catquiz;
         const cat = getCat(cid);
-        launchQuizWithPool(DATA.questions.filter((q) => q.c === cid), `${cat.num}. ${cat.title}`, "stopwatch", "instant", false);
+        launchQuizWithPool(DATA.questions.filter((q) => q.c === cid), `${cat.num}. ${shortTitle(cat)}`, "stopwatch", "instant", false);
       };
     });
     root.querySelectorAll("[data-catfc]").forEach((btn) => {
-      btn.onclick = () => {
-        STATE.fcCat = btn.dataset.catfc; STATE.fcFilter = "all"; initFlashcardsDeck(); STATE.view = "flashcards"; render();
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        STATE.fcCat = btn.dataset.catfc;
+        STATE.fcFilter = "all";
+        initFlashcardsDeck();
+        STATE.view = "flashcards";
+        render();
       };
     });
   }
 
-  /* -------------------- QUIZ SETUP & RUN -------------------- */
+  /* ==========================================================================
+     MODERN GRAPHICAL QUIZ LAUNCHER (ZERO <SELECT> DROPDOWNS!)
+     ========================================================================== */
   function startExam40() {
     launchQuizWithPool(shuffle(DATA.questions).slice(0, 40), "Skúškový test (40 otázok)", "countdown", "end", true, 30 * 60);
+  }
+
+  function getSelectedPool(weakQs) {
+    if (STATE.quizSource === "weak") return weakQs;
+    if (STATE.quizSource === "selected") {
+      return STATE.selectedCats.size > 0
+        ? DATA.questions.filter((q) => STATE.selectedCats.has(q.c))
+        : [];
+    }
+    return DATA.questions;
   }
 
   function renderQuizSetup(root) {
     const u = H.getActiveUser();
     const weakQs = getWeakQuestions(u);
+    const isExamPreset =
+      STATE.quizCount === "40" &&
+      STATE.timerMode === "countdown" &&
+      STATE.feedbackMode === "end" &&
+      STATE.quizSource === "all";
+
+    const rawPool = getSelectedPool(weakQs);
+    const launchCount =
+      STATE.quizCount === "all"
+        ? rawPool.length
+        : Math.min(rawPool.length, Number(STATE.quizCount) || 20);
 
     root.innerHTML = `
-      <div class="study-wrap">
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px">
-            <div>
-              <h2 style="font-size:17px;font-weight:600">Nastavenie A/B/C kvízu</h2>
-              <p class="muted-sm">Zvoľ počet otázok, spôsob merania času a okruhy.</p>
-            </div>
-            <button class="btn btn-secondary btn-sm" id="btnQuick40">Test 40 otázok / 30 min →</button>
+      <div class="launcher-wrap">
+        <div class="glass-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
+            <h2 style="font-size:19px;font-weight:800;letter-spacing:-0.02em">Kvíz A/B/C</h2>
+            <span class="muted-sm">${rawPool.length} dostupných otázok</span>
           </div>
 
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:20px">
-            <div>
-              <label class="muted-sm" style="display:block;margin-bottom:5px">Počet otázok</label>
-              <select class="inp-select" style="width:100%" id="cfgCount">
-                <option value="10" ${STATE.quizCount === "10" ? "selected" : ""}>10 otázok</option>
-                <option value="20" ${STATE.quizCount === "20" ? "selected" : ""}>20 otázok</option>
-                <option value="40" ${STATE.quizCount === "40" ? "selected" : ""}>40 otázok (Skúška)</option>
-                <option value="all" ${STATE.quizCount === "all" ? "selected" : ""}>Všetky</option>
-              </select>
-            </div>
-            <div>
-              <label class="muted-sm" style="display:block;margin-bottom:5px">Časovač</label>
-              <select class="inp-select" style="width:100%" id="cfgTimer">
-                <option value="countdown" ${STATE.timerMode === "countdown" ? "selected" : ""}>Odpočet (30 min / 45s na ot.)</option>
-                <option value="stopwatch" ${STATE.timerMode === "stopwatch" ? "selected" : ""}>Stopky (meranie času)</option>
-                <option value="none" ${STATE.timerMode === "none" ? "selected" : ""}>Bez časovača</option>
-              </select>
-            </div>
-            <div>
-              <label class="muted-sm" style="display:block;margin-bottom:5px">Vyhodnotenie</label>
-              <select class="inp-select" style="width:100%" id="cfgFb">
-                <option value="instant" ${STATE.feedbackMode === "instant" ? "selected" : ""}>Hneď po odpovedi</option>
-                <option value="end" ${STATE.feedbackMode === "end" ? "selected" : ""}>Až na konci testu</option>
-              </select>
-            </div>
-            <div>
-              <label class="muted-sm" style="display:block;margin-bottom:5px">Okruh</label>
-              <select class="inp-select" style="width:100%" id="cfgSrc">
-                <option value="all" ${STATE.quizSource === "all" ? "selected" : ""}>Všetky témy (${DATA.questions.length})</option>
-                <option value="selected" ${STATE.quizSource === "selected" ? "selected" : ""}>Vybrané témy (${STATE.selectedCats.size})</option>
-                <option value="weak" ${STATE.quizSource === "weak" ? "selected" : ""}>Moje slabé otázky (${weakQs.length})</option>
-              </select>
-            </div>
+          <div class="preset-duo">
+            <button class="preset-tile ${isExamPreset ? "active" : ""}" id="presetExam">
+              <span class="bento-icon ico-blue" style="width:40px;height:40px;border-radius:12px">${I("exam", 19)}</span>
+              <div>
+                <div style="font-weight:700;font-size:14px">Skúška · 40 ot.</div>
+                <div class="muted-sm" style="font-size:12px">30 min · vyhodnotenie na konci</div>
+              </div>
+            </button>
+
+            <button class="preset-tile ${!isExamPreset ? "active" : ""}" id="presetCustom">
+              <span class="bento-icon ico-violet" style="width:40px;height:40px;border-radius:12px">${I("sliders", 19)}</span>
+              <div>
+                <div style="font-weight:700;font-size:14px">Vlastný tréning</div>
+                <div class="muted-sm" style="font-size:12px">Ľubovoľný počet, čas a témy</div>
+              </div>
+            </button>
           </div>
 
-          <div style="margin-bottom:20px">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-              <span class="muted-sm">Témy (klikni pre výber konkrétnych):</span>
-              ${STATE.selectedCats.size > 0 ? `<button class="btn btn-ghost btn-sm" id="btnClrSel">Zrušiť výber</button>` : ""}
-            </div>
-            <div style="display:flex;flex-wrap:wrap;gap:6px">
-              ${DATA.categories
+          <div class="cfg-block">
+            <div class="cfg-title">Počet otázok</div>
+            <div class="seg-group">
+              ${[
+                { v: "10", l: "10" },
+                { v: "20", l: "20" },
+                { v: "40", l: "40" },
+                { v: "all", l: "Všetky" },
+              ]
                 .map(
-                  (c) =>
-                    `<button class="chip-toggle ${STATE.selectedCats.has(c.id) ? "on" : ""}" data-pick="${c.id}">${H.escapeHtml(
-                      c.num
-                    )}. ${H.escapeHtml(c.title)}</button>`
+                  (o) =>
+                    `<button class="seg-btn ${STATE.quizCount === o.v ? "active" : ""}" data-qcnt="${o.v}">${o.l}</button>`
                 )
                 .join("")}
             </div>
           </div>
 
-          <button class="btn btn-primary" style="width:100%;padding:10px" id="btnGoQuiz">Spustiť kvíz</button>
+          <div class="cfg-block">
+            <div class="cfg-title">Časovač</div>
+            <div class="seg-group">
+              <button class="seg-btn ${STATE.timerMode === "countdown" ? "active" : ""}" data-qtmr="countdown">
+                ${I("hourglass", 15)} <span>Odpočet</span>
+              </button>
+              <button class="seg-btn ${STATE.timerMode === "stopwatch" ? "active" : ""}" data-qtmr="stopwatch">
+                ${I("clock", 15)} <span>Stopky</span>
+              </button>
+              <button class="seg-btn ${STATE.timerMode === "none" ? "active" : ""}" data-qtmr="none">
+                ${I("infinity", 15)} <span>Bez času</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="cfg-block">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:9px">
+              <span class="cfg-title" style="margin-bottom:0">Okruh otázok</span>
+              ${
+                STATE.quizSource === "selected" && STATE.selectedCats.size > 0
+                  ? `<button class="btn btn-ghost btn-sm" style="padding:2px 8px;font-size:12px" id="btnClrTopics">Zrušiť výber</button>`
+                  : ""
+              }
+            </div>
+            <div class="seg-group">
+              <button class="seg-btn ${STATE.quizSource === "all" ? "active" : ""}" data-qsrc="all">
+                ${I("globe", 15)} <span>Všetky</span>
+              </button>
+              <button class="seg-btn ${STATE.quizSource === "weak" ? "active" : ""}" data-qsrc="weak">
+                ${I("target", 15)} <span>Slabé (${weakQs.length})</span>
+              </button>
+              <button class="seg-btn ${STATE.quizSource === "selected" ? "active" : ""}" data-qsrc="selected">
+                ${I("grid", 15)} <span>Vybrať${STATE.selectedCats.size ? ` (${STATE.selectedCats.size})` : ""}</span>
+              </button>
+            </div>
+
+            ${
+              STATE.quizSource === "selected"
+                ? `
+                <div class="picker-grid">
+                  ${DATA.categories
+                    .map(
+                      (c) => `
+                      <button class="pick-tile ${STATE.selectedCats.has(c.id) ? "on" : ""}" data-pick="${c.id}">
+                        <span class="pick-num">${H.escapeHtml(c.num)}</span>
+                        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${H.escapeHtml(shortTitle(c))}</span>
+                      </button>
+                    `
+                    )
+                    .join("")}
+                </div>
+              `
+                : ""
+            }
+          </div>
+
+          <div class="switch-row" id="toggleInstantFb">
+            <div>
+              <div style="font-weight:600;font-size:13.8px">Okamžité vysvetlenie</div>
+              <div class="muted-sm" style="font-size:12px">${
+                STATE.feedbackMode === "instant" ? "Ukáže správnu odpoveď hneď po kliknutí" : "Vyhodnotí všetko až na konci testu"
+              }</div>
+            </div>
+            <div class="toggle-pill ${STATE.feedbackMode === "instant" ? "on" : ""}"></div>
+          </div>
+
+          <button class="btn btn-primary btn-cta-lg" id="btnGoQuiz" ${launchCount === 0 ? "disabled" : ""}>
+            <span>${
+              launchCount === 0
+                ? STATE.quizSource === "selected"
+                  ? "Vyber aspoň jednu tému"
+                  : "Žiadne slabé otázky"
+                : `Spustiť kvíz · ${launchCount} otázok`
+            }</span>
+            ${launchCount > 0 ? I("arrowRight", 18) : ""}
+          </button>
         </div>
       </div>
     `;
 
-    document.getElementById("btnQuick40").onclick = () => startExam40();
-    document.getElementById("cfgCount").onchange = (e) => (STATE.quizCount = e.target.value);
-    document.getElementById("cfgTimer").onchange = (e) => (STATE.timerMode = e.target.value);
-    document.getElementById("cfgFb").onchange = (e) => (STATE.feedbackMode = e.target.value);
-    document.getElementById("cfgSrc").onchange = (e) => (STATE.quizSource = e.target.value);
-    document.getElementById("btnClrSel")?.addEventListener("click", () => {
-      STATE.selectedCats.clear();
+    document.getElementById("presetExam").onclick = () => {
+      STATE.quizCount = "40";
+      STATE.timerMode = "countdown";
+      STATE.feedbackMode = "end";
       STATE.quizSource = "all";
+      render();
+    };
+    document.getElementById("presetCustom").onclick = () => {
+      if (isExamPreset) {
+        STATE.quizCount = "20";
+        STATE.timerMode = "stopwatch";
+        STATE.feedbackMode = "instant";
+      }
+      render();
+    };
+
+    root.querySelectorAll("[data-qcnt]").forEach((b) => {
+      b.onclick = () => { STATE.quizCount = b.dataset.qcnt; render(); };
+    });
+    root.querySelectorAll("[data-qtmr]").forEach((b) => {
+      b.onclick = () => { STATE.timerMode = b.dataset.qtmr; render(); };
+    });
+    root.querySelectorAll("[data-qsrc]").forEach((b) => {
+      b.onclick = () => { STATE.quizSource = b.dataset.qsrc; render(); };
+    });
+    document.getElementById("btnClrTopics")?.addEventListener("click", () => {
+      STATE.selectedCats.clear();
       render();
     });
     root.querySelectorAll("[data-pick]").forEach((b) => {
@@ -352,25 +493,22 @@
         const cid = b.dataset.pick;
         if (STATE.selectedCats.has(cid)) STATE.selectedCats.delete(cid);
         else STATE.selectedCats.add(cid);
-        STATE.quizSource = STATE.selectedCats.size > 0 ? "selected" : "all";
         render();
       };
     });
+    document.getElementById("toggleInstantFb").onclick = () => {
+      STATE.feedbackMode = STATE.feedbackMode === "instant" ? "end" : "instant";
+      render();
+    };
 
     document.getElementById("btnGoQuiz").onclick = () => {
-      let pool = DATA.questions;
+      let pool = getSelectedPool(weakQs);
+      if (!pool.length) return;
       let title = "Mix tém 1–12";
-      if (STATE.quizSource === "weak") {
-        pool = weakQs;
-        title = "Slabé otázky";
-      } else if (STATE.quizSource === "selected" && STATE.selectedCats.size > 0) {
-        pool = DATA.questions.filter((q) => STATE.selectedCats.has(q.c));
-        title = `Vybrané témy (${STATE.selectedCats.size})`;
-      }
-      if (!pool.length) {
-        H.showToast("V tomto výbere nie sú žiadne otázky.");
-        return;
-      }
+      if (STATE.quizSource === "weak") title = "Slabé otázky";
+      else if (STATE.quizSource === "selected") title = `Vybrané témy (${STATE.selectedCats.size})`;
+      else if (isExamPreset) title = "Skúškový test (40 otázok)";
+
       pool = shuffle(pool);
       const is40 = STATE.quizCount === "40" && pool.length >= 40;
       if (STATE.quizCount !== "all") pool = pool.slice(0, Number(STATE.quizCount) || 20);
@@ -379,6 +517,9 @@
     };
   }
 
+  /* ==========================================================================
+     ACTIVE QUIZ RUN & RESULTS
+     ========================================================================== */
   function launchQuizWithPool(rawPool, title, timerMode, feedbackMode, isExam40, customLimitSec = 0) {
     stopTimer();
     const items = shuffle(rawPool).map(prepareMcq);
@@ -437,20 +578,26 @@
     root.innerHTML = `
       <div class="study-wrap">
         <div class="study-top">
-          <button class="btn btn-ghost btn-sm" id="btnAbortQuiz">← Ukončiť</button>
+          <button class="btn btn-ghost btn-sm" id="btnAbortQuiz">${I("arrowLeft", 15)} Ukončiť</button>
           <div class="study-meta">
             ${
               qz.feedbackMode === "instant" && !item.answered && item.eliminated.length === 0 && u.jokers > 0
-                ? `<button class="btn btn-ghost btn-sm" id="btnJoker">50:50 (${u.jokers})</button>`
+                ? `<button class="meta-pill" style="cursor:pointer" id="btnJoker">${I("sparkles", 13)} 50:50 (${u.jokers})</button>`
                 : ""
             }
-            ${qz.feedbackMode === "instant" && qz.combo >= 2 ? `<span style="color:var(--warning)">${qz.combo}× combo</span>` : ""}
-            <span>${qz.feedbackMode === "instant" ? `${correctCount}/${answeredCount}` : `${answeredCount}/${total}`}</span>
+            ${
+              qz.feedbackMode === "instant" && qz.combo >= 2
+                ? `<span class="meta-pill" style="color:var(--warning)">${I("flame", 14)} ${qz.combo}×</span>`
+                : ""
+            }
+            <span class="meta-pill">${qz.feedbackMode === "instant" ? `${correctCount}/${answeredCount}` : `${answeredCount}/${total}`}</span>
             ${
               qz.timerMode !== "none"
-                ? `<span id="liveTimer" style="${
-                    qz.timerMode === "countdown" && qz.remainingSec <= 120 ? "color:var(--danger);font-weight:600" : ""
-                  }">${qz.timerMode === "countdown" ? fmtTime(qz.remainingSec) : fmtTime(qz.elapsedSec)}</span>`
+                ? `<span class="meta-pill" style="${
+                    qz.timerMode === "countdown" && qz.remainingSec <= 120 ? "color:var(--danger);border-color:var(--danger-border)" : ""
+                  }">${I("clock", 13)} <span id="liveTimer">${
+                    qz.timerMode === "countdown" ? fmtTime(qz.remainingSec) : fmtTime(qz.elapsedSec)
+                  }</span></span>`
                 : ""
             }
           </div>
@@ -458,9 +605,9 @@
 
         <div class="thin-bar"><div class="thin-bar-fill" style="width:${pct}%"></div></div>
 
-        <div class="card">
+        <div class="glass-card">
           <div class="q-meta">
-            <span>Téma ${H.escapeHtml(cat.num)} · ${H.escapeHtml(cat.title)}</span>
+            <span>Téma ${H.escapeHtml(cat.num)} · ${H.escapeHtml(shortTitle(cat))}</span>
             <span>${qz.index + 1} / ${total}</span>
           </div>
 
@@ -496,17 +643,17 @@
               : ""
           }
 
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:18px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:20px">
             <span class="muted-sm"><kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> · <kbd>Enter</kbd></span>
             <div style="display:flex;gap:8px">
               ${qz.feedbackMode === "end" && qz.index > 0 ? `<button class="btn btn-secondary btn-sm" id="btnPrevQ">Späť</button>` : ""}
               ${
                 qz.feedbackMode === "end"
                   ? qz.index < total - 1
-                    ? `<button class="btn btn-secondary btn-sm" id="btnNextQ">Ďalej →</button>`
-                    : `<button class="btn btn-primary btn-sm" id="btnFinQ">Vyhodnotiť</button>`
+                    ? `<button class="btn btn-secondary btn-sm" id="btnNextQ">Ďalej ${I("arrowRight", 14)}</button>`
+                    : `<button class="btn btn-primary btn-sm" id="btnFinQ">Vyhodnotiť test</button>`
                   : item.answered
-                  ? `<button class="btn btn-primary btn-sm" id="btnNextQ">${qz.index === total - 1 ? "Výsledok →" : "Ďalej →"}</button>`
+                  ? `<button class="btn btn-primary btn-sm" id="btnNextQ">${qz.index === total - 1 ? "Výsledok" : "Ďalej"} ${I("arrowRight", 14)}</button>`
                   : ""
               }
             </div>
@@ -637,21 +784,22 @@
 
     root.innerHTML = `
       <div class="study-wrap">
-        <div class="card" style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px">
-          <div>
-            <div class="muted-sm">${H.escapeHtml(qz.title)} ${qz.timedOut ? "· Čas vypršal" : ""}</div>
-            <div style="font-size:24px;font-weight:700;margin:4px 0">
-              <span style="color:${gradeInfo.color}">${pct} % · ${gradeInfo.grade}</span>
-            </div>
-            <div class="muted-sm">
-              Správne ${correct} z ${total}
-              ${total === 40 ? ` · ${correct * 2}/80 b` : ""}
-              ${qz.elapsedSec > 0 ? ` · Čas ${fmtTime(qz.elapsedSec)}` : ""}
-              · +${qz.xpEarned} XP
+        <div class="glass-card" style="margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:18px">
+          <div style="display:flex;align-items:center;gap:18px">
+            ${Ring(pct, 70, 6, gradeInfo.color, gradeInfo.grade)}
+            <div>
+              <div class="muted-sm">${H.escapeHtml(qz.title)} ${qz.timedOut ? "· Čas vypršal" : ""}</div>
+              <div style="font-size:24px;font-weight:800;margin:2px 0">${pct} % · ${H.escapeHtml(gradeInfo.label)}</div>
+              <div class="muted-sm">
+                Správne ${correct}/${total}
+                ${total === 40 ? ` · ${correct * 2}/80 b` : ""}
+                ${qz.elapsedSec > 0 ? ` · ${fmtTime(qz.elapsedSec)}` : ""}
+                · +${qz.xpEarned} XP
+              </div>
             </div>
           </div>
           <div style="display:flex;gap:8px">
-            ${missed.length > 0 ? `<button class="btn btn-primary" id="btnRetryMissed">Opakovať chyby (${missed.length})</button>` : ""}
+            ${missed.length > 0 ? `<button class="btn btn-primary" id="btnRetryMissed">${I("rotate", 15)} Opakovať chyby (${missed.length})</button>` : ""}
             <button class="btn btn-secondary" id="btnBackHome">Prehľad</button>
           </div>
         </div>
@@ -660,13 +808,14 @@
           ${[...missed, ...qz.items.filter((x) => x.answered && x.isCorrect)]
             .map((it) => {
               const ok = it.answered && it.isCorrect;
+              const cat = getCat(it.c);
               return `
-                <div style="padding:15px 18px;border-bottom:1px solid var(--border)">
-                  <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
-                    <span class="muted-sm">Téma ${H.escapeHtml(getCat(it.c).num)}</span>
-                    <span style="color:${ok ? "var(--success)" : "var(--danger)"};font-weight:600">${ok ? "Správne" : "Chyba"}</span>
+                <div style="padding:16px 20px;border-bottom:1px solid var(--border)">
+                  <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px">
+                    <span class="muted-sm">Téma ${H.escapeHtml(cat.num)} · ${H.escapeHtml(shortTitle(cat))}</span>
+                    <span style="color:${ok ? "var(--success)" : "var(--danger)"};font-weight:700">${ok ? "Správne" : "Chyba"}</span>
                   </div>
-                  <div style="font-weight:600;margin-bottom:6px">${H.renderRichText(it.q)}</div>
+                  <div style="font-weight:700;margin-bottom:6px">${H.renderRichText(it.q)}</div>
                   ${!ok && it.choice !== null ? `<div style="font-size:13px;color:var(--danger);margin-bottom:3px">Tvoja: ${H.renderRichText(it.options[it.choice])}</div>` : ""}
                   <div style="font-size:13px;color:var(--success);margin-bottom:5px">Správne: ${H.renderRichText(it.options[it.correctIdx])}</div>
                   <div class="muted-sm">${H.renderRichText(it.e)}</div>
@@ -685,7 +834,9 @@
     });
   }
 
-  /* -------------------- FLASHCARDS -------------------- */
+  /* ==========================================================================
+     3D FLASHCARDS (CLEAN PILL FILTERS — ZERO <SELECT>)
+     ========================================================================== */
   function initFlashcardsDeck() {
     const u = H.getActiveUser();
     let pool = DATA.questions.filter((q) => STATE.fcCat === "all" || q.c === STATE.fcCat);
@@ -706,31 +857,40 @@
 
     let html = `
       <div class="study-wrap">
-        <div class="toolbar">
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <select class="inp-select" id="fcCatSel">
-              <option value="all" ${STATE.fcCat === "all" ? "selected" : ""}>Všetky témy</option>
-              ${DATA.categories.map((c) => `<option value="${c.id}" ${STATE.fcCat === c.id ? "selected" : ""}>${c.num}. ${H.escapeHtml(c.title)}</option>`).join("")}
-            </select>
-            <select class="inp-select" id="fcFilterSel">
-              <option value="all" ${STATE.fcFilter === "all" ? "selected" : ""}>Všetky</option>
-              <option value="unmastered" ${STATE.fcFilter === "unmastered" ? "selected" : ""}>Neovládané</option>
-              <option value="weak" ${STATE.fcFilter === "weak" ? "selected" : ""}>Problémové</option>
-            </select>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+          <div class="seg-group" style="display:inline-grid;min-width:290px">
+            <button class="seg-btn ${STATE.fcFilter === "all" ? "active" : ""}" style="padding:7px 12px;font-size:12.5px" data-fcflt="all">Všetky</button>
+            <button class="seg-btn ${STATE.fcFilter === "unmastered" ? "active" : ""}" style="padding:7px 12px;font-size:12.5px" data-fcflt="unmastered">Neovládané</button>
+            <button class="seg-btn ${STATE.fcFilter === "weak" ? "active" : ""}" style="padding:7px 12px;font-size:12.5px" data-fcflt="weak">Slabé</button>
           </div>
-          <span class="muted-sm">${card ? `${STATE.fcIndex + 1} / ${deck.length}` : "0"}</span>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span class="meta-pill">${card ? `${STATE.fcIndex + 1} / ${deck.length}` : "0"}</span>
+            <button class="icon-btn" id="fcShuffleBtn" title="Premiešať">${I("rotate", 15)}</button>
+          </div>
+        </div>
+
+        <div class="pill-tabs" style="margin-bottom:10px">
+          <button class="pill-tab ${STATE.fcCat === "all" ? "active" : ""}" data-fccat="all">Všetky témy</button>
+          ${DATA.categories
+            .map(
+              (c) =>
+                `<button class="pill-tab ${STATE.fcCat === c.id ? "active" : ""}" data-fccat="${c.id}">${H.escapeHtml(c.num)} ${H.escapeHtml(
+                  shortTitle(c)
+                )}</button>`
+            )
+            .join("")}
         </div>
     `;
 
     if (!card) {
       html += `
-        <div class="card" style="text-align:center;padding:40px">
-          <p style="margin-bottom:14px">V tomto filtri nie sú žiadne kartičky.</p>
-          <button class="btn btn-secondary btn-sm" id="fcResetBtn">Zobraziť všetky</button>
+        <div class="glass-card" style="text-align:center;padding:44px;margin-top:12px">
+          <p class="muted-sm" style="font-size:14px;margin-bottom:16px">V tomto výbere nie sú žiadne kartičky.</p>
+          <button class="btn btn-secondary btn-sm" id="fcResetBtn">Zobraziť všetky kartičky</button>
         </div></div>`;
       root.innerHTML = html;
-      bindFcSelects();
-      document.getElementById("fcResetBtn").onclick = () => { STATE.fcFilter = "all"; initFlashcardsDeck(); render(); };
+      bindFcControls(root);
+      document.getElementById("fcResetBtn").onclick = () => { STATE.fcFilter = "all"; STATE.fcCat = "all"; initFlashcardsDeck(); render(); };
       return;
     }
 
@@ -739,12 +899,15 @@
         <div class="flashcard-scene" id="fcScene">
           <div class="flashcard-inner ${STATE.fcFlipped ? "is-flipped" : ""}" id="fcInner">
             <div class="flashcard-face">
-              <div class="q-meta"><span>Téma ${H.escapeHtml(cat.num)} · ${H.escapeHtml(cat.title)}</span><span>Otočiť <kbd>Space</kbd></span></div>
+              <div class="q-meta">
+                <span>Téma ${H.escapeHtml(cat.num)} · ${H.escapeHtml(shortTitle(cat))}</span>
+                <span><kbd>Space</kbd> otočiť</span>
+              </div>
               <div class="fc-question">${H.renderRichText(card.q)}</div>
-              <div class="muted-sm" style="text-align:center">Klikni pre odpoveď</div>
+              <div class="muted-sm" style="text-align:center">Klikni na kartu pre odpoveď</div>
             </div>
             <div class="flashcard-face flashcard-back">
-              <div class="q-meta"><span>Odpoveď</span><span>Otočiť späť</span></div>
+              <div class="q-meta"><span>Správna odpoveď</span><span>Klikni pre otázku</span></div>
               <div style="margin:auto 0">
                 <div class="fc-answer">${H.renderRichText(card.o[card.a])}</div>
                 <div class="muted-sm" style="font-size:13.8px;line-height:1.6">${H.renderRichText(card.e)}</div>
@@ -755,15 +918,15 @@
         </div>
 
         <div class="fc-actions">
-          <button class="btn btn-danger" id="fcBad">Nevedel som (1)</button>
+          <button class="btn btn-danger" id="fcBad">${I("x", 15)} Nevedel som (1)</button>
           <button class="btn btn-secondary" id="fcMid">Váhal som (2)</button>
-          <button class="btn btn-success" id="fcGood">Vedel som (3)</button>
+          <button class="btn btn-success" id="fcGood">${I("check", 15)} Vedel som (3)</button>
         </div>
       </div>
     `;
 
     root.innerHTML = html;
-    bindFcSelects();
+    bindFcControls(root);
     document.getElementById("fcScene").onclick = () => {
       STATE.fcFlipped = !STATE.fcFlipped;
       document.getElementById("fcInner")?.classList.toggle("is-flipped", STATE.fcFlipped);
@@ -773,9 +936,17 @@
     document.getElementById("fcGood").onclick = () => rateFlashcard("good");
   }
 
-  function bindFcSelects() {
-    document.getElementById("fcCatSel")?.addEventListener("change", (e) => { STATE.fcCat = e.target.value; initFlashcardsDeck(); render(); });
-    document.getElementById("fcFilterSel")?.addEventListener("change", (e) => { STATE.fcFilter = e.target.value; initFlashcardsDeck(); render(); });
+  function bindFcControls(root) {
+    root.querySelectorAll("[data-fcflt]").forEach((b) => {
+      b.onclick = () => { STATE.fcFilter = b.dataset.fcflt; initFlashcardsDeck(); render(); };
+    });
+    root.querySelectorAll("[data-fccat]").forEach((b) => {
+      b.onclick = () => { STATE.fcCat = b.dataset.fccat; initFlashcardsDeck(); render(); };
+    });
+    document.getElementById("fcShuffleBtn")?.addEventListener("click", () => {
+      initFlashcardsDeck();
+      render();
+    });
   }
 
   function rateFlashcard(rating) {
@@ -805,7 +976,9 @@
     render();
   }
 
-  /* -------------------- INFINITE RUN -------------------- */
+  /* ==========================================================================
+     INFINITE RUN — Graphical Segmented Setup & Survival/Zen Gameplay
+     ========================================================================== */
   function pickNextInf(catFilter, lastId) {
     const u = H.getActiveUser();
     let pool = DATA.questions.filter((q) => (catFilter === "all" || q.c === catFilter) && q.id !== lastId);
@@ -829,37 +1002,89 @@
 
     if (!run) {
       root.innerHTML = `
-        <div class="study-wrap">
-          <div class="card">
-            <h2 style="font-size:18px;font-weight:600;margin-bottom:6px">Infinite Run</h2>
-            <p class="muted-sm" style="margin-bottom:18px">Nekonečný sled A/B/C otázok. Séria správnych odpovedí násobí získané XP až 4×. Osobný rekord: <strong>${u.zim.bestInfinite || 0}</strong>.</p>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px">
-              <select class="inp-select" id="infMode">
-                <option value="survival" ${STATE.infConfigMode === "survival" ? "selected" : ""}>Survival (3 životy)</option>
-                <option value="zen" ${STATE.infConfigMode === "zen" ? "selected" : ""}>Zen (bez konca)</option>
-              </select>
-              <select class="inp-select" id="infCat">
-                <option value="all" ${STATE.infCat === "all" ? "selected" : ""}>Všetky témy 1–12</option>
-                ${DATA.categories.map((c) => `<option value="${c.id}" ${STATE.infCat === c.id ? "selected" : ""}>${c.num}. ${H.escapeHtml(c.title)}</option>`).join("")}
-              </select>
+        <div class="launcher-wrap">
+          <div class="glass-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+              <div style="display:flex;align-items:center;gap:13px">
+                <span class="bento-icon ico-amber">${I("infinity", 22)}</span>
+                <div>
+                  <h2 style="font-size:19px;font-weight:800;letter-spacing:-0.02em">Infinite Run</h2>
+                  <div class="muted-sm">Séria odpovedí násobí XP až 4×</div>
+                </div>
+              </div>
+              <span class="stat-pill">${I("trophy", 15)} Rekord ${u.zim.bestInfinite || 0}</span>
             </div>
-            <button class="btn btn-primary" id="btnStartInf">Začať beh</button>
+
+            <div class="cfg-block">
+              <div class="cfg-title">Herný režim</div>
+              <div class="seg-group">
+                <button class="seg-btn ${STATE.infConfigMode === "survival" ? "active" : ""}" data-imode="survival">
+                  ${I("heart", 15)} <span>Survival (3 životy)</span>
+                </button>
+                <button class="seg-btn ${STATE.infConfigMode === "zen" ? "active" : ""}" data-imode="zen">
+                  ${I("infinity", 15)} <span>Zen (bez konca)</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="cfg-block">
+              <div class="cfg-title">Okruh</div>
+              <div class="seg-group">
+                <button class="seg-btn ${STATE.infScope === "all" ? "active" : ""}" data-iscp="all">
+                  ${I("globe", 15)} <span>Všetky témy 1–12</span>
+                </button>
+                <button class="seg-btn ${STATE.infScope === "pick" ? "active" : ""}" data-iscp="pick">
+                  ${I("grid", 15)} <span>Konkrétna téma</span>
+                </button>
+              </div>
+
+              ${
+                STATE.infScope === "pick"
+                  ? `<div class="picker-grid">
+                      ${DATA.categories
+                        .map(
+                          (c) => `
+                          <button class="pick-tile ${STATE.infCat === c.id ? "on" : ""}" data-icat="${c.id}">
+                            <span class="pick-num">${H.escapeHtml(c.num)}</span>
+                            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${H.escapeHtml(shortTitle(c))}</span>
+                          </button>
+                        `
+                        )
+                        .join("")}
+                    </div>`
+                  : ""
+              }
+            </div>
+
+            <button class="btn btn-primary btn-cta-lg" id="btnStartInf">
+              <span>Začať Infinite Run</span>
+              ${I("arrowRight", 18)}
+            </button>
           </div>
         </div>
       `;
-      document.getElementById("infMode").onchange = (e) => (STATE.infConfigMode = e.target.value);
-      document.getElementById("infCat").onchange = (e) => (STATE.infCat = e.target.value);
+
+      root.querySelectorAll("[data-imode]").forEach((b) => {
+        b.onclick = () => { STATE.infConfigMode = b.dataset.imode; render(); };
+      });
+      root.querySelectorAll("[data-iscp]").forEach((b) => {
+        b.onclick = () => { STATE.infScope = b.dataset.iscp; render(); };
+      });
+      root.querySelectorAll("[data-icat]").forEach((b) => {
+        b.onclick = () => { STATE.infCat = b.dataset.icat; render(); };
+      });
       document.getElementById("btnStartInf").onclick = () => {
+        const activeCat = STATE.infScope === "all" ? "all" : STATE.infCat;
         STATE.infRun = {
           mode: STATE.infConfigMode,
-          cat: STATE.infCat,
+          cat: activeCat,
           lives: STATE.infConfigMode === "survival" ? 3 : 999,
           score: 0,
           combo: 0,
           maxCombo: 0,
           xpEarned: 0,
           over: false,
-          current: pickNextInf(STATE.infCat, null),
+          current: pickNextInf(activeCat, null),
         };
         render();
       };
@@ -868,13 +1093,14 @@
 
     if (run.over) {
       root.innerHTML = `
-        <div class="study-wrap">
-          <div class="card" style="text-align:center;padding:34px">
+        <div class="launcher-wrap">
+          <div class="glass-card" style="text-align:center;padding:38px">
+            <div class="bento-icon ico-amber" style="margin:0 auto 14px">${I("trophy", 24)}</div>
             <div class="muted-sm">Koniec behu</div>
-            <div style="font-size:28px;font-weight:700;margin:6px 0">${run.score} správnych</div>
-            <p class="muted-sm" style="margin-bottom:20px">Max combo ${run.maxCombo}× · +${run.xpEarned} XP · Rekord ${u.zim.bestInfinite || 0}</p>
+            <div style="font-size:32px;font-weight:800;margin:4px 0">${run.score} správnych</div>
+            <p class="muted-sm" style="margin-bottom:22px">Max combo ${run.maxCombo}× · +${run.xpEarned} XP · Osobný rekord ${u.zim.bestInfinite || 0}</p>
             <div style="display:flex;justify-content:center;gap:10px">
-              <button class="btn btn-primary" id="btnInfAgain">Znova</button>
+              <button class="btn btn-primary" id="btnInfAgain">${I("rotate", 15)} Hrať znova</button>
               <button class="btn btn-secondary" id="btnInfHome">Prehľad</button>
             </div>
           </div>
@@ -893,17 +1119,25 @@
     root.innerHTML = `
       <div class="study-wrap">
         <div class="study-top">
-          <button class="btn btn-ghost btn-sm" id="btnStopInf">Ukončiť beh</button>
+          <button class="btn btn-ghost btn-sm" id="btnStopInf">${I("arrowLeft", 15)} Ukončiť</button>
           <div class="study-meta">
-            ${!item.answered && item.eliminated.length === 0 && u.jokers > 0 ? `<button class="btn btn-ghost btn-sm" id="btnInfJoker">50:50 (${u.jokers})</button>` : ""}
-            ${run.mode === "survival" ? `<span>Životy: ${run.lives}/3</span>` : ""}
-            <span>Combo ${run.combo} (${mult}×)</span>
-            <span style="color:var(--text-main);font-weight:600">Skóre ${run.score}</span>
+            ${
+              !item.answered && item.eliminated.length === 0 && u.jokers > 0
+                ? `<button class="meta-pill" style="cursor:pointer" id="btnInfJoker">${I("sparkles", 13)} 50:50 (${u.jokers})</button>`
+                : ""
+            }
+            ${
+              run.mode === "survival"
+                ? `<span class="meta-pill" style="color:var(--danger)">${I("heart", 14)} ${run.lives}/3</span>`
+                : ""
+            }
+            <span class="meta-pill" style="${run.combo >= 5 ? "color:var(--warning)" : ""}">${I("flame", 14)} ${run.combo} (${mult}×)</span>
+            <span class="meta-pill" style="color:var(--text-main)">Skóre ${run.score}</span>
           </div>
         </div>
 
-        <div class="card">
-          <div class="q-meta"><span>Téma ${H.escapeHtml(cat.num)} · ${H.escapeHtml(cat.title)}</span><span>+${run.xpEarned} XP</span></div>
+        <div class="glass-card">
+          <div class="q-meta"><span>Téma ${H.escapeHtml(cat.num)} · ${H.escapeHtml(shortTitle(cat))}</span><span>+${run.xpEarned} XP</span></div>
           <div class="q-prompt">${H.renderRichText(item.q)}</div>
           <div class="options-list">
             ${item.options
@@ -923,7 +1157,9 @@
             item.answered
               ? `<div class="explain-box ${item.isCorrect ? "ok" : "bad"}">${H.renderRichText(item.e)}</div>
                  <div style="display:flex;justify-content:flex-end;margin-top:16px">
-                  <button class="btn btn-primary btn-sm" id="btnInfNext">${run.mode === "survival" && run.lives <= 0 ? "Zhrnutie →" : "Ďalej →"}</button>
+                  <button class="btn btn-primary btn-sm" id="btnInfNext">${
+                    run.mode === "survival" && run.lives <= 0 ? "Zhrnutie" : "Ďalej"
+                  } ${I("arrowRight", 14)}</button>
                  </div>`
               : ""
           }
@@ -980,42 +1216,49 @@
     render();
   }
 
-  /* -------------------- PROGRESS ("ČO MI IDE A ČO NIE") -------------------- */
+  /* ==========================================================================
+     PROGRESS — Visual Rings, Strength Bars & Multi-User Tracking
+     ========================================================================== */
   function renderProgress(root) {
     const u = H.getActiveUser();
     const rows = DATA.categories.map((cat) => ({ cat, st: getUserTopicStats(u, cat.id) }));
     const weakQs = getWeakQuestions(u);
     const mastered = DATA.questions.filter((q) => u.zim.items[q.id]?.lastOk && u.zim.items[q.id]?.ok > 0).length;
+    const masteredPct = Math.round((mastered / DATA.questions.length) * 100);
     const usersSorted = H.STORE.users.slice().sort((a, b) => b.xp - a.xp);
 
     root.innerHTML = `
-      <div class="section-head" style="margin-bottom:14px">
-        <span style="font-size:17px;font-weight:600">Progress používateľa · ${H.escapeHtml(u.name)}</span>
-        <button class="btn btn-secondary btn-sm" id="btnSwitchUser">Prepnúť / pridať používateľa</button>
+      <div class="sec-header" style="margin-bottom:14px">
+        <div style="display:flex;align-items:center;gap:12px">
+          ${Ring(masteredPct, 48, 4.5, "var(--primary)", `${masteredPct}%`)}
+          <div>
+            <div style="font-size:17px;font-weight:800">Progress · ${H.escapeHtml(u.name)}</div>
+            <div class="muted-sm">Prehľad silných a slabých tém</div>
+          </div>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="btnSwitchUser">${I("user", 14)} Profily</button>
       </div>
 
-      <div class="kpi-row">
-        <div class="kpi-cell"><div class="muted-sm">Ovládané</div><div class="kpi-num">${mastered}/${DATA.questions.length}</div></div>
-        <div class="kpi-cell"><div class="muted-sm">Celkové XP</div><div class="kpi-num">${u.xp}</div></div>
-        <div class="kpi-cell"><div class="muted-sm">Slabé otázky</div><div class="kpi-num" style="color:${weakQs.length ? "var(--danger)" : "var(--text-main)"}">${weakQs.length}</div></div>
-        <div class="kpi-cell"><div class="muted-sm">Infinite rekord</div><div class="kpi-num">${u.zim.bestInfinite || 0}</div></div>
+      <div class="kpi-grid">
+        <div class="kpi-box"><div class="muted-sm">Ovládané</div><div class="kpi-val">${mastered}/${DATA.questions.length}</div></div>
+        <div class="kpi-box"><div class="muted-sm">Celkové XP</div><div class="kpi-val">${u.xp}</div></div>
+        <div class="kpi-box"><div class="muted-sm">Slabé otázky</div><div class="kpi-val" style="color:${weakQs.length ? "var(--danger)" : "var(--text-main)"}">${weakQs.length}</div></div>
+        <div class="kpi-box"><div class="muted-sm">Infinite rekord</div><div class="kpi-val">${u.zim.bestInfinite || 0}</div></div>
       </div>
 
-      <div class="section-head"><span class="section-title">Úspešnosť podľa tém (zelená = ide ti to, červená = slabé miesto)</span></div>
+      <div class="sec-header"><span class="sec-label">Zvládnutie tém 1 – 12</span></div>
       <div class="list-card" style="margin-bottom:24px">
         ${rows
           .map(
             ({ cat, st }) => `
-            <div class="topic-row">
-              <div class="topic-left" data-trcat="${cat.id}">
-                <span class="topic-idx">${H.escapeHtml(cat.num)}</span>
-                <span class="topic-title">${H.escapeHtml(cat.title)}</span>
+            <div class="bar-row" data-trcat="${cat.id}">
+              <span class="ch-num" style="min-width:44px;text-align:center">${H.escapeHtml(cat.num)}</span>
+              <div style="flex:1;min-width:0;font-weight:600">${H.escapeHtml(shortTitle(cat))}</div>
+              <span class="muted-sm" style="width:52px;text-align:right">${st.accuracy !== null ? `${st.accuracy} %` : "—"}</span>
+              <div class="bar-track">
+                <div class="bar-fill" style="width:${st.pct}%;background:${st.color}"></div>
               </div>
-              <div class="topic-right">
-                <span class="muted-sm">${st.label}</span>
-                <span class="dot ${st.dot}"></span>
-                <span class="topic-count">${st.mastered}/${st.total}</span>
-              </div>
+              <span class="muted-sm" style="width:44px;text-align:right;font-variant-numeric:tabular-nums">${st.mastered}/${st.total}</span>
             </div>
           `
           )
@@ -1025,22 +1268,23 @@
       ${
         weakQs.length > 0
           ? `
-        <div class="section-head">
-          <span class="section-title">Otázky, ktoré ti nejdú (${weakQs.length})</span>
-          <button class="btn btn-primary btn-sm" id="btnPracticeWeak">Precvičiť v kvíze →</button>
+        <div class="sec-header">
+          <span class="sec-label">Problémové otázky (${weakQs.length})</span>
+          <button class="btn btn-primary btn-sm" id="btnPracticeWeak">Precvičiť slabé ${I("arrowRight", 14)}</button>
         </div>
         <div class="list-card" style="margin-bottom:24px">
           ${weakQs
-            .slice(0, 12)
+            .slice(0, 10)
             .map((q) => {
               const r = u.zim.items[q.id];
+              const cat = getCat(q.c);
               return `
-                <div style="padding:12px 16px;border-bottom:1px solid var(--border)">
+                <div style="padding:13px 18px;border-bottom:1px solid var(--border)">
                   <div style="display:flex;justify-content:space-between;font-size:12px" class="muted-sm">
-                    <span>Téma ${getCat(q.c).num}</span>
-                    <span style="color:var(--danger)">Chyby: ${r.fail}×</span>
+                    <span>Téma ${H.escapeHtml(cat.num)} · ${H.escapeHtml(shortTitle(cat))}</span>
+                    <span style="color:var(--danger);font-weight:600">${r.fail}× chyba</span>
                   </div>
-                  <div style="font-weight:500;margin:3px 0">${H.renderRichText(q.q)}</div>
+                  <div style="font-weight:600;margin:3px 0">${H.renderRichText(q.q)}</div>
                   <div style="font-size:13px;color:var(--success)">${H.renderRichText(q.o[q.a])}</div>
                 </div>
               `;
@@ -1051,9 +1295,9 @@
           : ""
       }
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px">
         <div>
-          <div class="section-head"><span class="section-title">Používatelia na tomto zariadení</span></div>
+          <div class="sec-header"><span class="sec-label">Používatelia na zariadení</span></div>
           <div class="list-card">
             ${usersSorted
               .map((usr, i) => {
@@ -1070,21 +1314,21 @@
         </div>
 
         <div>
-          <div class="section-head"><span class="section-title">Posledné testy</span></div>
+          <div class="sec-header"><span class="sec-label">Posledné testy</span></div>
           <div class="list-card">
             ${
               !u.zim.history.length
                 ? `<div class="row-item"><span class="muted-sm">Zatiaľ žiadne dokončené testy.</span></div>`
                 : u.zim.history
-                    .slice(0, 8)
+                    .slice(0, 6)
                     .map(
                       (h) => `
                   <div class="row-item">
                     <div>
-                      <div style="font-weight:500">${H.escapeHtml(h.title)}</div>
+                      <div style="font-weight:600">${H.escapeHtml(h.title)}</div>
                       <div class="muted-sm">${H.escapeHtml(h.date)}</div>
                     </div>
-                    <span style="font-weight:600">${h.pct} % (${h.grade})</span>
+                    <span style="font-weight:700">${h.pct} % (${h.grade})</span>
                   </div>
                 `
                     )
@@ -1102,78 +1346,94 @@
     root.querySelectorAll("[data-trcat]").forEach((el) => {
       el.onclick = () => {
         const cat = getCat(el.dataset.trcat);
-        launchQuizWithPool(DATA.questions.filter((q) => q.c === cat.id), `${cat.num}. ${cat.title}`, "stopwatch", "instant", false);
+        launchQuizWithPool(DATA.questions.filter((q) => q.c === cat.id), `${cat.num}. ${shortTitle(cat)}`, "stopwatch", "instant", false);
       };
     });
   }
 
-  /* -------------------- REWARDS & QUESTS -------------------- */
+  /* ==========================================================================
+     REWARDS, DAILY QUESTS & SHOP
+     ========================================================================== */
   function renderRewards(root) {
     const u = H.getActiveUser();
     const unlockedCount = Object.keys(u.achievements).length;
 
     root.innerHTML = `
-      <div class="section-head" style="margin-bottom:14px">
-        <span style="font-size:17px;font-weight:600">Odmeny &amp; Levelovanie</span>
-        <span class="muted-sm">Zostatok: <strong style="color:var(--text-main)">${u.crystals} 💎</strong> · Žolíky 50:50: <strong style="color:var(--text-main)">${u.jokers}</strong></span>
+      <div class="sec-header" style="margin-bottom:16px">
+        <span style="font-size:18px;font-weight:800">Odmeny &amp; Obchod</span>
+        <div style="display:flex;gap:8px">
+          <span class="stat-pill"><span style="color:#a78bfa;display:inline-flex">${I("gem", 15)}</span> ${u.crystals}</span>
+          <span class="stat-pill"><span style="color:var(--warning);display:inline-flex">${I("sparkles", 15)}</span> 50:50 × ${u.jokers}</span>
+        </div>
       </div>
 
-      <div class="section-head"><span class="section-title">Denné výzvy</span></div>
-      <div class="list-card" style="margin-bottom:22px">
+      <div class="sec-header"><span class="sec-label">Denné výzvy</span></div>
+      <div class="list-card" style="margin-bottom:24px">
         ${u.daily.quests
-          .map(
-            (q) => `
-          <div class="row-item">
-            <span style="${q.done ? "text-decoration:line-through;color:var(--text-muted)" : ""}">${H.escapeHtml(q.label)}</span>
-            <span class="muted-sm" style="font-weight:600;color:${q.done ? "var(--success)" : "var(--primary)"}">${q.progress}/${q.goal} (+${q.crystals} 💎)</span>
-          </div>
-        `
-          )
+          .map((q) => {
+            const pct = Math.min(100, Math.round((q.progress / q.goal) * 100));
+            return `
+              <div class="row-item">
+                <span style="flex:1;font-weight:600;${q.done ? "text-decoration:line-through;color:var(--text-muted)" : ""}">${H.escapeHtml(q.label)}</span>
+                <div class="bar-track" style="width:90px">
+                  <div class="bar-fill" style="width:${pct}%;background:${q.done ? "var(--success)" : "var(--primary)"}"></div>
+                </div>
+                <span class="muted-sm" style="font-weight:700;min-width:74px;text-align:right;color:${q.done ? "var(--success)" : "var(--primary)"}">
+                  ${q.progress}/${q.goal} · +${q.crystals}
+                </span>
+              </div>
+            `;
+          })
           .join("")}
       </div>
 
-      <div class="section-head"><span class="section-title">Obchod odmien</span></div>
-      <div class="list-card" style="margin-bottom:22px">
+      <div class="sec-header"><span class="sec-label">Obchod</span></div>
+      <div class="list-card" style="margin-bottom:24px">
         <div class="row-item">
-          <div><div style="font-weight:500">Žolík 50:50 (+1 ks)</div><div class="muted-sm">Škrtne nesprávnu možnosť v kvíze alebo Infinite Rune</div></div>
-          <button class="btn btn-secondary btn-sm" id="buyJoker" ${u.crystals < 15 ? "disabled" : ""}>15 💎</button>
+          <div><div style="font-weight:600">Žolík 50:50 (+1 ks)</div><div class="muted-sm">Škrtne nesprávnu možnosť v kvíze a Infinite Rune</div></div>
+          <button class="btn btn-secondary btn-sm" id="buyJoker" ${u.crystals < 15 ? "disabled" : ""}>15 ${I("gem", 13)}</button>
         </div>
         <div class="row-item">
-          <div><div style="font-weight:500">2× XP Boost (15 minút)</div><div class="muted-sm">${H.isBoostActive(u) ? "Aktívny" : "Zdvojnásobí získané XP"}</div></div>
-          <button class="btn btn-secondary btn-sm" id="buyBoost" ${u.crystals < 30 || H.isBoostActive(u) ? "disabled" : ""}>30 💎</button>
+          <div><div style="font-weight:600">2× XP Boost (15 minút)</div><div class="muted-sm">${H.isBoostActive(u) ? "Práve aktívny" : "Zdvojnásobí získané XP"}</div></div>
+          <button class="btn btn-secondary btn-sm" id="buyBoost" ${u.crystals < 30 || H.isBoostActive(u) ? "disabled" : ""}>30 ${I("gem", 13)}</button>
         </div>
         ${H.SHOP_THEMES.map((th) => {
           const owned = u.unlockedThemes.includes(th.id);
           const eq = u.equippedTheme === th.id;
           return `
             <div class="row-item">
-              <div style="display:flex;align-items:center;gap:10px">
-                <span style="width:12px;height:12px;border-radius:50%;background:${th.color};display:inline-block"></span>
-                <span>${H.escapeHtml(th.name)}</span>
+              <div style="display:flex;align-items:center;gap:11px">
+                <span style="width:16px;height:16px;border-radius:50%;background:${th.color};box-shadow:0 0 10px ${th.color}66"></span>
+                <span style="font-weight:600">${H.escapeHtml(th.name)}</span>
               </div>
               ${
                 eq
-                  ? `<span class="muted-sm">Aktívna</span>`
+                  ? `<span class="lvl-badge">Aktívna</span>`
                   : owned
                   ? `<button class="btn btn-ghost btn-sm" data-eqth="${th.id}">Použiť</button>`
-                  : `<button class="btn btn-secondary btn-sm" data-buyth="${th.id}" ${u.crystals < th.cost ? "disabled" : ""}>${th.cost} 💎</button>`
+                  : `<button class="btn btn-secondary btn-sm" data-buyth="${th.id}" ${u.crystals < th.cost ? "disabled" : ""}>${th.cost} ${I("gem", 13)}</button>`
               }
             </div>
           `;
         }).join("")}
       </div>
 
-      <div class="section-head"><span class="section-title">Achievementy (${unlockedCount}/${H.ACHIEVEMENTS.length})</span></div>
+      <div class="sec-header"><span class="sec-label">Odznaky (${unlockedCount}/${H.ACHIEVEMENTS.length})</span></div>
       <div class="ach-grid">
         ${H.ACHIEVEMENTS.map((a) => {
           const ok = Boolean(u.achievements[a.id]);
           return `
             <div class="ach-item ${ok ? "unlocked" : ""}">
-              <div style="display:flex;justify-content:space-between;font-weight:600;margin-bottom:2px">
-                <span>${H.escapeHtml(a.title)}</span>
-                <span class="muted-sm">+${a.reward} 💎</span>
+              <span class="bento-icon ${ok ? "ico-blue" : ""}" style="width:40px;height:40px;border-radius:12px;background:var(--bg-surface-2)">
+                ${I("trophy", 18)}
+              </span>
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;justify-content:space-between;font-weight:700;font-size:13.5px">
+                  <span>${H.escapeHtml(a.title)}</span>
+                  <span class="muted-sm">+${a.reward}</span>
+                </div>
+                <div class="muted-sm" style="font-size:12px">${H.escapeHtml(a.desc)}</div>
               </div>
-              <div class="muted-sm">${H.escapeHtml(a.desc)}</div>
             </div>
           `;
         }).join("")}
@@ -1200,26 +1460,33 @@
     });
   }
 
-  /* -------------------- CHEATSHEET -------------------- */
+  /* ==========================================================================
+     CHEATSHEET — Search & Clean Pill Filter Tabs
+     ========================================================================== */
   function renderCheatsheet(root) {
     const cs = DATA.cheatsheet;
     const q = STATE.cheatQuery.trim().toLowerCase();
     const consts = cs.constants.filter((c) => !q || c.name.toLowerCase().includes(q) || c.sym.toLowerCase().includes(q));
 
     let html = `
-      <div class="toolbar">
-        <input type="text" id="cheatSearch" class="inp-text" style="flex:1;min-width:220px" placeholder="Hľadať vzorec alebo konštantu..." value="${H.escapeHtml(STATE.cheatQuery)}" />
-        <select class="inp-select" id="cheatSecSel">
-          <option value="all" ${STATE.cheatSec === "all" ? "selected" : ""}>Všetky okruhy</option>
-          ${cs.sections.map((s) => `<option value="${s.id}" ${STATE.cheatSec === s.id ? "selected" : ""}>${H.escapeHtml(s.title)}</option>`).join("")}
-        </select>
+      <div style="margin-bottom:14px">
+        <input type="text" id="cheatSearch" class="inp-text" style="width:100%" placeholder="Hľadať vzorec alebo fyzikálnu konštantu..." value="${H.escapeHtml(STATE.cheatQuery)}" />
+      </div>
+      <div class="pill-tabs" style="margin-bottom:20px">
+        <button class="pill-tab ${STATE.cheatSec === "all" ? "active" : ""}" data-cssec="all">Všetky okruhy</button>
+        ${cs.sections
+          .map(
+            (s) =>
+              `<button class="pill-tab ${STATE.cheatSec === s.id ? "active" : ""}" data-cssec="${s.id}">${H.escapeHtml(s.title)}</button>`
+          )
+          .join("")}
       </div>
     `;
 
     if ((STATE.cheatSec === "all" || q) && consts.length) {
       html += `
-        <div class="section-head"><span class="section-title">Fyzikálne konštanty</span></div>
-        <div class="list-card" style="margin-bottom:20px">
+        <div class="sec-header"><span class="sec-label">Fyzikálne konštanty</span></div>
+        <div class="list-card" style="margin-bottom:22px">
           ${consts
             .map(
               (c) => `
@@ -1239,13 +1506,13 @@
       const fList = sec.formulas.filter((f) => !q || f.label.toLowerCase().includes(q) || f.tex.toLowerCase().includes(q));
       if (!fList.length) return;
       html += `
-        <div class="section-head"><span class="section-title">${H.escapeHtml(sec.title)}</span></div>
-        <div class="list-card" style="margin-bottom:20px">
+        <div class="sec-header"><span class="sec-label">${H.escapeHtml(sec.title)}</span></div>
+        <div class="list-card" style="margin-bottom:22px">
           ${fList
             .map(
               (f) => `
-            <div style="padding:14px 18px;border-bottom:1px solid var(--border);overflow-x:auto">
-              <div class="muted-sm" style="margin-bottom:6px">${H.escapeHtml(f.label)}</div>
+            <div style="padding:15px 20px;border-bottom:1px solid var(--border);overflow-x:auto">
+              <div class="muted-sm" style="margin-bottom:6px;font-weight:600">${H.escapeHtml(f.label)}</div>
               <div>${H.renderTex(f.tex, true)}</div>
             </div>
           `
@@ -1267,10 +1534,14 @@
         if (ni) { ni.focus(); ni.setSelectionRange(pos, pos); }
       };
     }
-    document.getElementById("cheatSecSel").onchange = (e) => { STATE.cheatSec = e.target.value; renderCheatsheet(root); };
+    root.querySelectorAll("[data-cssec]").forEach((b) => {
+      b.onclick = () => { STATE.cheatSec = b.dataset.cssec; renderCheatsheet(root); };
+    });
   }
 
-  /* -------------------- EVENTS & KEYBOARD -------------------- */
+  /* ==========================================================================
+     EVENTS & KEYBOARD SHORTCUTS
+     ========================================================================== */
   function initEvents() {
     document.getElementById("brandHome").onclick = () => { stopTimer(); STATE.view = "home"; render(); };
     document.querySelectorAll("#mainNav .nav-link").forEach((btn) => {

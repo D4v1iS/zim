@@ -3,22 +3,25 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ZIM — Teória, Kvíz &amp; Flashcards</title>
+  <title>ZIM — Kvíz, Flashcards &amp; Infinite Run</title>
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="assets/styles.css" />
+  <link rel="stylesheet" href="assets/styles.css?v=3" />
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand-group">
-        <span class="brand" id="brandHome">ZIM</span>
+        <div class="brand" id="brandHome">
+          <span class="brand-mark" id="brandMarkIcon"></span>
+          <span>ZIM</span>
+        </div>
         <a href="zap.html" class="subpage-link" title="Oddelená podstránka pre ZAP">ZAP ↗</a>
       </div>
 
       <nav class="main-nav" id="mainNav">
         <button class="nav-link active" data-view="home">Prehľad</button>
         <button class="nav-link" data-view="quiz_setup">Kvíz</button>
-        <button class="nav-link" data-view="flashcards">Flashcards</button>
+        <button class="nav-link" data-view="flashcards">Kartičky</button>
         <button class="nav-link" data-view="infinite">Infinite</button>
         <button class="nav-link" data-view="progress">Progress</button>
         <button class="nav-link" data-view="rewards">Odmeny</button>
@@ -30,7 +33,7 @@
           <span id="topUserName">Študent</span>
           <span class="lvl-tag" id="topUserLvl">Lv. 1</span>
         </button>
-        <button class="icon-btn" id="themeToggleBtn" title="Prepnúť svetlý / tmavý vzhľad">◐</button>
+        <button class="icon-btn" id="themeToggleBtn" title="Prepnúť vzhľad"></button>
       </div>
     </div>
   </header>
@@ -38,8 +41,9 @@
   <main class="container" id="appRoot"></main>
 
   <script src="vendor/katex/katex.min.js"></script>
-  <script src="data/zim_data.js"></script>
-  <script src="assets/gamification.js"></script>
-  <script src="assets/zim_app.js"></script>
+  <script src="assets/icons.js?v=3"></script>
+  <script src="data/zim_data.js?v=3"></script>
+  <script src="assets/gamification.js?v=3"></script>
+  <script src="assets/zim_app.js?v=3"></script>
 </body>
 </html>
