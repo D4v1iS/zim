@@ -584,7 +584,7 @@
       modal.className = "modal-backdrop";
       document.body.appendChild(modal);
     }
-    const ico = window.Icon ? window.Icon("sparkles", 24) : "⚡";
+    const ico = window.Icon ? window.Icon("zimLogo", 24) : "⚡";
     const arr = window.Icon ? window.Icon("arrowRight", 18) : "→";
 
     modal.classList.remove("hidden");
@@ -642,6 +642,404 @@
     btn.onclick = submit;
     setTimeout(() => inp.focus(), 40);
     return false;
+  }
+
+  /* -------------------- SHARED HEADER HUD & LIVE REWARDS SIDEBAR -------------------- */
+  function syncHeaderHud() {
+    const I = window.Icon;
+    if (!I) return;
+    const u = getActiveUser();
+    const lv = getLevelInfo(u.xp);
+
+    const zimEmblem = document.getElementById("brandMarkIcon") || document.getElementById("zimSwitchIcon");
+    if (zimEmblem && !zimEmblem.innerHTML) zimEmblem.innerHTML = I("zimLogo", 16);
+
+    const zapEmblem = document.getElementById("zapSwitchIcon") || document.getElementById("zapBrandIcon");
+    if (zapEmblem && !zapEmblem.innerHTML) zapEmblem.innerHTML = I("zapLogo", 15);
+
+    document.querySelectorAll("[data-navico]").forEach((el) => {
+      if (!el.innerHTML) el.innerHTML = I(el.dataset.navico, 15);
+    });
+
+    const gemIco = document.getElementById("hudGemIcon");
+    if (gemIco && !gemIco.innerHTML) gemIco.innerHTML = I("gem", 14);
+
+    const crysEl = document.getElementById("topCrystals");
+    if (crysEl) crysEl.textContent = String(u.crystals);
+
+    const boostEl = document.getElementById("topBoostTag");
+    if (boostEl) boostEl.classList.toggle("hidden", !isBoostActive(u));
+
+    const nameEl = document.getElementById("topUserName");
+    if (nameEl) nameEl.textContent = u.name;
+
+    const lvlEl = document.getElementById("topUserLvl");
+    if (lvlEl) lvlEl.textContent = `Lv. ${lv.level}`;
+
+    const themeBtn = document.getElementById("themeToggleBtn");
+    if (themeBtn) themeBtn.innerHTML = STORE.colorMode === "dark" ? I("sun", 16) : I("moon", 16);
+  }
+
+  function renderRewardsSidebar() {
+    const I = window.Icon;
+    const Ring = window.ProgressRing;
+    const u = getActiveUser();
+    const lv = getLevelInfo(u.xp);
+    const unlockedCount = Object.keys(u.achievements || {}).length;
+    const questsDone = u.daily.quests.filter((q) => q.done).length;
+    const nextAch = ACHIEVEMENTS.find((a) => !u.achievements[a.id]) || ACHIEVEMENTS[ACHIEVEMENTS.length - 1];
+    const boostOn = isBoostActive(u);
+
+    return `
+      <div class="side-card rank-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+          <div style="display:flex;align-items:center;gap:13px;min-width:0">
+            ${Ring(lv.pct, 54, 5, "var(--primary)", `Lv.${lv.level}`)}
+            <div style="min-width:0">
+              <div style="font-size:15.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                ${escapeHtml(u.name)}
+              </div>
+              <div class="muted-sm" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                ${escapeHtml(lv.rankTitle)}
+              </div>
+            </div>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="sideSwitchProfile" title="Prepnúť alebo premenovať profil">
+            ${I("user", 13)}
+          </button>
+        </div>
+
+        <div class="xp-rail"><div class="xp-rail-fill" style="width:${lv.pct}%"></div></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:7px;font-size:11.8px" class="muted-sm">
+          <span>${lv.currentXp} / ${lv.neededXp} XP do Lv. ${lv.level + 1}</span>
+          <span style="display:inline-flex;align-items:center;gap:4px;color:${u.streakDays ? "var(--warning)" : "var(--text-muted)"};font-weight:700">
+            ${I("flame", 13)} ${u.streakDays || 0} d
+          </span>
+        </div>
+      </div>
+
+      <div class="side-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+          <span class="sec-label" style="display:inline-flex;align-items:center;gap:6px">
+            <span style="color:var(--primary);display:inline-flex">${I("target", 14)}</span> Denné výzvy
+          </span>
+          <span class="lvl-badge">${questsDone}/${u.daily.quests.length}</span>
+        </div>
+
+        ${u.daily.quests
+          .map((q) => {
+            const pct = Math.min(100, Math.round((q.progress / q.goal) * 100));
+            return `
+              <div class="side-quest ${q.done ? "done" : ""}">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.4px;font-weight:600">
+                  <span style="${q.done ? "text-decoration:line-through;color:var(--text-muted)" : ""}">${escapeHtml(q.label)}</span>
+                  <span style="color:${q.done ? "var(--success)" : "#a78bfa"};font-weight:800;white-space:nowrap">
+                    ${q.done ? "✓" : `+${q.crystals}`}
+                  </span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
+                  <div class="bar-track" style="flex:1;width:auto;height:5px">
+                    <div class="bar-fill" style="width:${pct}%;background:${q.done ? "var(--success)" : "var(--primary)"}"></div>
+                  </div>
+                  <span class="muted-sm" style="font-size:11px;font-variant-numeric:tabular-nums">${q.progress}/${q.goal}</span>
+                </div>
+              </div>
+            `;
+          })
+          .join("")}
+      </div>
+
+      <div class="side-card">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <span class="sec-label" style="display:inline-flex;align-items:center;gap:6px">
+            <span style="color:#a78bfa;display:inline-flex">${I("gift", 14)}</span> Odmeny &amp; Témy
+          </span>
+          <span style="font-size:12.5px;font-weight:800;color:#a78bfa;display:inline-flex;align-items:center;gap:4px">
+            ${I("gem", 13)} ${u.crystals}
+          </span>
+        </div>
+
+        <div class="powerup-grid">
+          <button class="powerup-tile" id="sideBuyJoker" ${u.crystals < 15 ? "disabled" : ""} title="Škrtne nesprávnu možnosť v kvíze a Infinite Rune">
+            <div style="display:flex;justify-content:space-between;width:100%;align-items:center">
+              <span style="color:var(--warning);display:inline-flex">${I("sparkles", 15)}</span>
+              <span class="lvl-badge">${u.jokers}×</span>
+            </div>
+            <div>
+              <div style="font-weight:700;font-size:12.5px">Žolík 50:50</div>
+              <div class="muted-sm" style="font-size:11.5px">+1 za 15 💎</div>
+            </div>
+          </button>
+
+          <button class="powerup-tile" id="sideBuyBoost" ${u.crystals < 30 || boostOn ? "disabled" : ""} title="Zdvojnásobí všetky získané XP na 15 minút">
+            <div style="display:flex;justify-content:space-between;width:100%;align-items:center">
+              <span style="color:var(--primary);display:inline-flex">${I("zap", 15)}</span>
+              ${boostOn ? `<span class="boost-pill">ON</span>` : `<span class="muted-sm" style="font-size:11px">15m</span>`}
+            </div>
+            <div>
+              <div style="font-weight:700;font-size:12.5px">2× XP Boost</div>
+              <div class="muted-sm" style="font-size:11.5px">${boostOn ? "Práve aktívny" : "Aktivovať · 30 💎"}</div>
+            </div>
+          </button>
+        </div>
+
+        <div class="theme-orbs" title="Klikni pre zmenu alebo odomknutie farby stránky">
+          ${SHOP_THEMES.map((th) => {
+            const owned = u.unlockedThemes.includes(th.id);
+            const eq = u.equippedTheme === th.id;
+            return `
+              <button
+                type="button"
+                class="theme-orb ${eq ? "equipped" : ""} ${!owned ? "locked" : ""}"
+                data-sideorb="${th.id}"
+                style="background:${th.color};box-shadow:0 0 12px ${th.color}55"
+                title="${escapeHtml(th.name)}${owned ? " (Odomknutá)" : ` — Odomknúť za ${th.cost} kryštálov`}"
+              >
+                ${eq ? I("check", 13) : !owned ? I("lock", 11) : ""}
+              </button>
+            `;
+          }).join("")}
+        </div>
+      </div>
+
+      <div class="side-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <span class="sec-label" style="display:inline-flex;align-items:center;gap:6px">
+            <span style="color:var(--warning);display:inline-flex">${I("trophy", 14)}</span> Odznaky
+          </span>
+          <span class="muted-sm" style="font-weight:700">${unlockedCount}/${ACHIEVEMENTS.length}</span>
+        </div>
+
+        <div style="padding:10px 12px;border-radius:13px;background:var(--bg-surface-2);border:1px solid var(--border);margin-bottom:10px">
+          <div class="muted-sm" style="font-size:11px;margin-bottom:2px">${
+            u.achievements[nextAch.id] ? "Všetky odznaky odomknuté!" : "Najbližšia výzva:"
+          }</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px">
+            <span>${escapeHtml(nextAch.title)}</span>
+            <span style="color:#a78bfa;font-size:12px">+${nextAch.reward} 💎</span>
+          </div>
+          <div class="muted-sm" style="font-size:11.8px;margin-top:1px">${escapeHtml(nextAch.desc)}</div>
+        </div>
+
+        <button class="btn btn-secondary btn-sm" style="width:100%" id="sideOpenRewardsModal">
+          <span>Všetky odznaky &amp; rebríček</span>
+          ${I("arrowRight", 14)}
+        </button>
+      </div>
+    `;
+  }
+
+  function bindRewardsSidebar(root, onChanged) {
+    const u = getActiveUser();
+
+    root.querySelector("#sideSwitchProfile")?.addEventListener("click", () => openProfileModal(onChanged));
+    root.querySelector("#sideOpenRewardsModal")?.addEventListener("click", () => openRewardsModal(onChanged));
+
+    root.querySelector("#sideBuyJoker")?.addEventListener("click", () => {
+      if (u.crystals < 15) return;
+      u.crystals -= 15;
+      u.jokers += 1;
+      saveStore(STORE);
+      playSound("ok");
+      showToast("🃏 Kúpený +1 Žolík 50:50!");
+      if (onChanged) onChanged();
+    });
+
+    root.querySelector("#sideBuyBoost")?.addEventListener("click", () => {
+      if (u.crystals < 30 || isBoostActive(u)) return;
+      u.crystals -= 30;
+      u.boostUntil = Date.now() + 15 * 60 * 1000;
+      saveStore(STORE);
+      playSound("ach");
+      showToast("⚡ 2× XP Boost aktivovaný na 15 minút!");
+      if (onChanged) onChanged();
+    });
+
+    root.querySelectorAll("[data-sideorb]").forEach((btn) => {
+      btn.onclick = () => {
+        const th = SHOP_THEMES.find((x) => x.id === btn.dataset.sideorb);
+        if (!th) return;
+        if (u.unlockedThemes.includes(th.id)) {
+          u.equippedTheme = th.id;
+          saveStore(STORE);
+          applyAppearance();
+          if (onChanged) onChanged();
+        } else if (u.crystals >= th.cost) {
+          if (confirm(`Odomknúť farebnú tému "${th.name}" za ${th.cost} kryštálov?`)) {
+            u.crystals -= th.cost;
+            u.unlockedThemes.push(th.id);
+            u.equippedTheme = th.id;
+            saveStore(STORE);
+            applyAppearance();
+            playSound("ach");
+            showToast(`🎨 Odomknutá téma: ${escapeHtml(th.name)}!`);
+            if (onChanged) onChanged();
+          }
+        } else {
+          showToast(`🔒 Na tému "${escapeHtml(th.name)}" potrebuješ ${th.cost} 💎 (máš ${u.crystals}).`);
+        }
+      };
+    });
+  }
+
+  /* -------------------- FULL REWARDS, SHOP & ACHIEVEMENTS MODAL -------------------- */
+  function openRewardsModal(onChanged) {
+    if (!STORE.onboarded || !STORE.users.length) {
+      ensureOnboarded(onChanged);
+      return;
+    }
+    const I = window.Icon;
+    let modal = document.getElementById("rewardsHubModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "rewardsHubModal";
+      modal.className = "modal-backdrop";
+      document.body.appendChild(modal);
+    }
+
+    function draw() {
+      const u = getActiveUser();
+      const lv = getLevelInfo(u.xp);
+      const unlockedCount = Object.keys(u.achievements || {}).length;
+      const usersSorted = STORE.users.slice().sort((a, b) => b.xp - a.xp);
+
+      modal.classList.remove("hidden");
+      modal.innerHTML = `
+        <div class="modal-box modal-wide">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px">
+            <div>
+              <h3 style="font-size:19px;font-weight:800">Odmeny, Odznaky &amp; Hodnosti</h3>
+              <p class="muted-sm">Level ${lv.level} · ${escapeHtml(lv.rankTitle)} · Zostatok: <strong style="color:#a78bfa">${u.crystals} 💎</strong> · Žolíky: <strong>${u.jokers}×</strong></p>
+            </div>
+            <button class="icon-btn" id="closeRewModal">${I ? I("x", 16) : "✕"}</button>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:20px">
+            <div class="quest-row">
+              <div>
+                <div style="font-weight:700;font-size:13.5px">Žolík 50:50 (+1 ks)</div>
+                <div class="muted-sm" style="font-size:12px">Škrtne nesprávnu možnosť</div>
+              </div>
+              <button class="btn btn-secondary btn-sm" id="modBuyJoker" ${u.crystals < 15 ? "disabled" : ""}>15 💎</button>
+            </div>
+            <div class="quest-row">
+              <div>
+                <div style="font-weight:700;font-size:13.5px">2× XP Boost (15 min)</div>
+                <div class="muted-sm" style="font-size:12px">${isBoostActive(u) ? "Práve aktívny" : "Dvojnásobné XP"}</div>
+              </div>
+              <button class="btn btn-secondary btn-sm" id="modBuyBoost" ${u.crystals < 30 || isBoostActive(u) ? "disabled" : ""}>30 💎</button>
+            </div>
+          </div>
+
+          <div class="sec-label" style="margin-bottom:8px">Farebné témy stránky</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin-bottom:22px">
+            ${SHOP_THEMES.map((th) => {
+              const owned = u.unlockedThemes.includes(th.id);
+              const eq = u.equippedTheme === th.id;
+              return `
+                <div class="quest-row" style="padding:10px 12px;${eq ? "border-color:var(--primary);background:var(--primary-soft)" : ""}">
+                  <div style="display:flex;align-items:center;gap:9px;min-width:0">
+                    <span style="width:14px;height:14px;border-radius:50%;background:${th.color};flex-shrink:0;box-shadow:0 0 8px ${th.color}"></span>
+                    <span style="font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(th.name)}</span>
+                  </div>
+                  ${
+                    eq
+                      ? `<span class="lvl-badge">Aktívna</span>`
+                      : owned
+                      ? `<button class="btn btn-ghost btn-sm" style="padding:4px 9px" data-modeq="${th.id}">Použiť</button>`
+                      : `<button class="btn btn-secondary btn-sm" style="padding:4px 9px" data-modbuy="${th.id}" ${u.crystals < th.cost ? "disabled" : ""}>${th.cost} 💎</button>`
+                  }
+                </div>
+              `;
+            }).join("")}
+          </div>
+
+          <div class="sec-label" style="margin-bottom:8px">Odznaky (${unlockedCount}/${ACHIEVEMENTS.length})</div>
+          <div class="ach-grid" style="margin-bottom:22px">
+            ${ACHIEVEMENTS.map((a) => {
+              const ok = Boolean(u.achievements[a.id]);
+              return `
+                <div class="ach-item ${ok ? "unlocked" : ""}">
+                  <span class="bento-icon ${ok ? "ico-blue" : ""}" style="width:36px;height:36px;border-radius:11px;font-size:16px">
+                    ${a.icon}
+                  </span>
+                  <div style="flex:1;min-width:0">
+                    <div style="display:flex;justify-content:space-between;font-weight:700;font-size:13px">
+                      <span>${escapeHtml(a.title)}</span>
+                      <span class="muted-sm">+${a.reward} 💎</span>
+                    </div>
+                    <div class="muted-sm" style="font-size:11.8px">${escapeHtml(a.desc)}</div>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px">
+            <div>
+              <div class="sec-label" style="margin-bottom:8px">Inžinierske hodnosti</div>
+              <div class="list-card">
+                ${RANKS.map((r) => {
+                  const reached = lv.level >= r.minLv;
+                  return `
+                    <div class="row-item" style="padding:9px 14px;opacity:${reached ? 1 : 0.45}">
+                      <span style="font-weight:600;font-size:13px">${r.icon} ${escapeHtml(r.title)}</span>
+                      <span class="lvl-badge">Lv. ${r.minLv}+</span>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+            <div>
+              <div class="sec-label" style="margin-bottom:8px">Rebríček na tomto zariadení</div>
+              <div class="list-card">
+                ${usersSorted
+                  .map((usr, i) => {
+                    const inf = getLevelInfo(usr.xp);
+                    return `
+                      <div class="row-item" style="padding:9px 14px">
+                        <span style="font-size:13px">${i + 1}. <strong>${escapeHtml(usr.name)}</strong> <span class="muted-sm">· Lv. ${inf.level}</span></span>
+                        <span class="muted-sm" style="font-weight:700">${usr.xp} XP</span>
+                      </div>
+                    `;
+                  })
+                  .join("")}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("closeRewModal").onclick = () => modal.classList.add("hidden");
+      modal.onclick = (e) => {
+        if (e.target === modal) modal.classList.add("hidden");
+      };
+
+      document.getElementById("modBuyJoker").onclick = () => {
+        if (u.crystals < 15) return;
+        u.crystals -= 15; u.jokers += 1; saveStore(STORE); draw(); if (onChanged) onChanged();
+      };
+      document.getElementById("modBuyBoost").onclick = () => {
+        if (u.crystals < 30 || isBoostActive(u)) return;
+        u.crystals -= 30; u.boostUntil = Date.now() + 15 * 60 * 1000; saveStore(STORE); draw(); if (onChanged) onChanged();
+      };
+      modal.querySelectorAll("[data-modbuy]").forEach((b) => {
+        b.onclick = () => {
+          const th = SHOP_THEMES.find((x) => x.id === b.dataset.modbuy);
+          if (!th || u.crystals < th.cost) return;
+          u.crystals -= th.cost; u.unlockedThemes.push(th.id); u.equippedTheme = th.id;
+          saveStore(STORE); applyAppearance(); draw(); if (onChanged) onChanged();
+        };
+      });
+      modal.querySelectorAll("[data-modeq]").forEach((b) => {
+        b.onclick = () => {
+          u.equippedTheme = b.dataset.modeq;
+          saveStore(STORE); applyAppearance(); draw(); if (onChanged) onChanged();
+        };
+      });
+    }
+
+    draw();
   }
 
   /* -------------------- USER PROFILE SWITCHER MODAL -------------------- */
@@ -865,6 +1263,10 @@
     showToast,
     applyAppearance,
     toggleColorMode,
+    syncHeaderHud,
+    renderRewardsSidebar,
+    bindRewardsSidebar,
+    openRewardsModal,
     ensureOnboarded,
     openProfileModal,
     escapeHtml,

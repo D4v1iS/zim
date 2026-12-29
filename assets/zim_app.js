@@ -1,6 +1,6 @@
 /* ==========================================================================
-   ZIM — Modern Graphical Minimalist Study App (Topics 1–12 Only)
-   Quiz (ABC + Timer + 40 Exam), 3D Flashcards, Infinite Run, XP & Progress
+   ZIM — 2-Column Gamified Bento Workspace (Topics 1–12 Only)
+   Quiz (ABC + Timer + 40 Exam), 3D Flashcards, Infinite Run, Live Rewards HUD
    ========================================================================== */
 (function () {
   "use strict";
@@ -26,11 +26,12 @@
 
   const STATE = {
     view: "home",
+    homeTab: "topics", // 'topics' | 'analytics' | 'history'
     selectedCats: new Set(),
     quizSource: "all", // 'all' | 'weak' | 'selected'
     quizCount: "40",   // '10' | '20' | '40' | 'all'
-    timerMode: "countdown", // 'countdown' | 'stopwatch' | 'none'
-    feedbackMode: "end",    // 'instant' | 'end'
+    timerMode: "countdown",
+    feedbackMode: "end",
     quiz: null,
     fcCat: "all",
     fcFilter: "all",
@@ -39,7 +40,7 @@
     fcIndex: 0,
     fcFlipped: false,
     infConfigMode: "survival",
-    infScope: "all", // 'all' | 'pick'
+    infScope: "all",
     infCat: "zim_01",
     infRun: null,
     cheatQuery: "",
@@ -126,17 +127,7 @@
   }
 
   function syncTopbar() {
-    const u = H.getActiveUser();
-    const lv = H.getLevelInfo(u.xp);
-    document.getElementById("topUserName").textContent = u.name;
-    document.getElementById("topUserLvl").textContent = `Lv. ${lv.level}`;
-
-    const brandIcon = document.getElementById("brandMarkIcon");
-    if (brandIcon && !brandIcon.innerHTML) brandIcon.innerHTML = I("sparkles", 16);
-
-    const themeBtn = document.getElementById("themeToggleBtn");
-    if (themeBtn) themeBtn.innerHTML = H.STORE.colorMode === "dark" ? I("sun", 16) : I("moon", 16);
-
+    H.syncHeaderHud();
     document.querySelectorAll("#mainNav .nav-link").forEach((btn) => {
       const v = btn.dataset.view;
       const isQuiz = ["quiz_setup", "quiz_run", "quiz_result"].includes(STATE.view) && v === "quiz_setup";
@@ -156,120 +147,206 @@
       case "quiz_result": renderQuizResult(root); break;
       case "flashcards": renderFlashcards(root); break;
       case "infinite": renderInfinite(root); break;
-      case "progress": renderProgress(root); break;
-      case "rewards": renderRewards(root); break;
       case "cheatsheet": renderCheatsheet(root); break;
       default: renderHome(root);
     }
   }
 
   /* ==========================================================================
-     HOME — Graphical Bento Grid & Visual Chapter Tiles
+     HOME — 2-Column Asymmetric Bento Workspace + Always-Visible Live Rewards
      ========================================================================== */
   function renderHome(root) {
     const u = H.getActiveUser();
-    const lv = H.getLevelInfo(u.xp);
     const weakQs = getWeakQuestions(u);
     const totalMastered = DATA.questions.filter((q) => u.zim.items[q.id]?.lastOk && u.zim.items[q.id]?.ok > 0).length;
 
-    root.innerHTML = `
-      <section class="hero-profile">
-        <div class="hp-left">
-          ${Ring(lv.pct, 54, 5, "var(--primary)", `Lv.${lv.level}`)}
-          <div>
-            <div style="font-size:16px;font-weight:800;letter-spacing:-0.01em">${H.escapeHtml(u.name)}</div>
-            <div class="muted-sm">${H.escapeHtml(lv.rankTitle)} · ${lv.currentXp}/${lv.neededXp} XP</div>
-          </div>
+    let mainSectionHtml = "";
+
+    if (STATE.homeTab === "topics") {
+      mainSectionHtml = `
+        <div class="chapter-tiles">
+          ${DATA.categories
+            .map((cat) => {
+              const st = getUserTopicStats(u, cat.id);
+              return `
+                <div class="ch-tile" data-catquiz="${cat.id}" title="${H.escapeHtml(cat.title)}">
+                  <div class="ch-tile-top">
+                    <span class="ch-num">${H.escapeHtml(cat.num)}</span>
+                    ${Ring(st.pct, 36, 3.5, st.color, st.seen ? `${st.pct}%` : "—")}
+                  </div>
+                  <div style="padding-right:26px">
+                    <div class="ch-name">${H.escapeHtml(shortTitle(cat))}</div>
+                    <div class="muted-sm" style="font-size:11.6px;margin-top:2px">${st.mastered}/${st.total} otázok</div>
+                  </div>
+                  <button class="ch-fc-mini" data-catfc="${cat.id}" title="Kartičky: ${H.escapeHtml(shortTitle(cat))}">
+                    ${I("layers", 15)}
+                  </button>
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+      `;
+    } else if (STATE.homeTab === "analytics") {
+      const rows = DATA.categories.map((cat) => ({ cat, st: getUserTopicStats(u, cat.id) }));
+      mainSectionHtml = `
+        <div class="kpi-grid">
+          <div class="kpi-box"><div class="muted-sm">Ovládané</div><div class="kpi-val">${totalMastered}/${DATA.questions.length}</div></div>
+          <div class="kpi-box"><div class="muted-sm">Celkové XP</div><div class="kpi-val">${u.xp}</div></div>
+          <div class="kpi-box"><div class="muted-sm">Slabé miesta</div><div class="kpi-val" style="color:${weakQs.length ? "var(--danger)" : "var(--text-main)"}">${weakQs.length}</div></div>
+          <div class="kpi-box"><div class="muted-sm">Infinite rekord</div><div class="kpi-val">${u.zim.bestInfinite || 0}</div></div>
         </div>
 
-        <div class="hp-stats">
-          <div class="stat-pill" title="Celkové XP">
-            <span style="color:var(--primary);display:inline-flex">${I("zap", 15)}</span>
-            <span>${u.xp} XP</span>
-          </div>
-          <div class="stat-pill" title="Zvládnuté teoretické otázky">
-            <span style="color:var(--success);display:inline-flex">${I("target", 15)}</span>
-            <span>${totalMastered}/${DATA.questions.length}</span>
-          </div>
-          <div class="stat-pill" id="goRewardsLink" style="cursor:pointer" title="Obchod a odmeny">
-            <span style="color:#a78bfa;display:inline-flex">${I("gem", 15)}</span>
-            <span>${u.crystals}</span>
-          </div>
-        </div>
-      </section>
-
-      <section class="bento-modes">
-        <div class="bento-card featured" id="quickExam40">
-          <div class="bento-icon ico-blue">${I("exam", 22)}</div>
-          <div class="bento-body">
-            <div class="bento-title">Skúška · 40 otázok</div>
-            <div class="bento-sub">30 minút · známka A–FX</div>
-          </div>
-          <span class="bento-arrow">${I("arrowRight", 18)}</span>
+        <div class="list-card" style="margin-bottom:18px">
+          ${rows
+            .map(
+              ({ cat, st }) => `
+              <div class="bar-row" data-catquiz="${cat.id}">
+                <span class="ch-num" style="min-width:42px;text-align:center">${H.escapeHtml(cat.num)}</span>
+                <div style="flex:1;min-width:0;font-weight:600">${H.escapeHtml(shortTitle(cat))}</div>
+                <span class="muted-sm" style="width:52px;text-align:right">${st.accuracy !== null ? `${st.accuracy} %` : "—"}</span>
+                <div class="bar-track">
+                  <div class="bar-fill" style="width:${st.pct}%;background:${st.color}"></div>
+                </div>
+                <span class="muted-sm" style="width:44px;text-align:right;font-variant-numeric:tabular-nums">${st.mastered}/${st.total}</span>
+              </div>
+            `
+            )
+            .join("")}
         </div>
 
-        <div class="bento-card" id="quickCustomQuiz">
-          <div class="bento-icon ico-violet">${I("sliders", 22)}</div>
-          <div class="bento-body">
-            <div class="bento-title">Vlastný kvíz</div>
-            <div class="bento-sub">Počet otázok, časovač a témy</div>
-          </div>
-          <span class="bento-arrow">${I("arrowRight", 18)}</span>
-        </div>
-
-        <div class="bento-card" id="quickFlashcards">
-          <div class="bento-icon ico-emerald">${I("layers", 22)}</div>
-          <div class="bento-body">
-            <div class="bento-title">Kartičky</div>
-            <div class="bento-sub">3D flashcards na rýchlu teóriu</div>
-          </div>
-          <span class="bento-arrow">${I("arrowRight", 18)}</span>
-        </div>
-
-        <div class="bento-card" id="quickInfinite">
-          <div class="bento-icon ico-amber">${I("infinity", 22)}</div>
-          <div class="bento-body">
-            <div class="bento-title">Infinite Run</div>
-            <div class="bento-sub">Combo XP · rekord ${u.zim.bestInfinite || 0}</div>
-          </div>
-          <span class="bento-arrow">${I("arrowRight", 18)}</span>
-        </div>
-      </section>
-
-      <div class="sec-header">
-        <span class="sec-label">Témy 1 – 12</span>
         ${
           weakQs.length > 0
-            ? `<button class="btn btn-danger btn-sm" id="quickWeakBtn">${I("target", 14)} Slabé miesta (${weakQs.length})</button>`
-            : `<span class="muted-sm">Kliknutím na kartu spustíš tému</span>`
+            ? `
+          <div class="sec-header">
+            <span class="sec-label">Otázky, ktoré ti robia problém (${weakQs.length})</span>
+            <button class="btn btn-primary btn-sm" id="btnPracticeWeak">Precvičiť v kvíze ${I("arrowRight", 14)}</button>
+          </div>
+          <div class="list-card">
+            ${weakQs
+              .slice(0, 10)
+              .map((q) => {
+                const r = u.zim.items[q.id];
+                const cat = getCat(q.c);
+                return `
+                  <div style="padding:13px 18px;border-bottom:1px solid var(--border)">
+                    <div style="display:flex;justify-content:space-between;font-size:12px" class="muted-sm">
+                      <span>Téma ${H.escapeHtml(cat.num)} · ${H.escapeHtml(shortTitle(cat))}</span>
+                      <span style="color:var(--danger);font-weight:700">${r.fail}× chyba</span>
+                    </div>
+                    <div style="font-weight:600;margin:3px 0">${H.renderRichText(q.q)}</div>
+                    <div style="font-size:13px;color:var(--success)">${H.renderRichText(q.o[q.a])}</div>
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        `
+            : ""
         }
-      </div>
+      `;
+    } else {
+      mainSectionHtml = `
+        <div class="list-card">
+          ${
+            !u.zim.history.length
+              ? `<div class="row-item" style="padding:26px 20px;justify-content:center"><span class="muted-sm">Zatiaľ si nedokončil žiadny test ani kvíz.</span></div>`
+              : u.zim.history
+                  .slice(0, 15)
+                  .map((h) => {
+                    const g = H.getTukeGrade(h.pct);
+                    return `
+                      <div class="row-item">
+                        <div>
+                          <div style="font-weight:700">${H.escapeHtml(h.title)}</div>
+                          <div class="muted-sm">${H.escapeHtml(h.date)} · ${h.correct}/${h.total} správne${h.elapsedSec ? ` · ${fmtTime(h.elapsedSec)}` : ""}</div>
+                        </div>
+                        <span style="font-weight:800;color:${g.color}">${h.pct} % · ${H.escapeHtml(h.grade)}</span>
+                      </div>
+                    `;
+                  })
+                  .join("")
+          }
+        </div>
+      `;
+    }
 
-      <div class="chapter-tiles">
-        ${DATA.categories
-          .map((cat) => {
-            const st = getUserTopicStats(u, cat.id);
-            return `
-              <div class="ch-tile" data-catquiz="${cat.id}" title="${H.escapeHtml(cat.title)}">
-                <div class="ch-tile-top">
-                  <span class="ch-num">${H.escapeHtml(cat.num)}</span>
-                  ${Ring(st.pct, 36, 3.5, st.color, st.seen ? `${st.pct}%` : "—")}
-                </div>
-                <div style="padding-right:26px">
-                  <div class="ch-name">${H.escapeHtml(shortTitle(cat))}</div>
-                  <div class="muted-sm" style="font-size:11.8px;margin-top:2px">${st.mastered}/${st.total} otázok</div>
-                </div>
-                <button class="ch-fc-mini" data-catfc="${cat.id}" title="Kartičky: ${H.escapeHtml(shortTitle(cat))}">
-                  ${I("layers", 15)}
-                </button>
+    root.innerHTML = `
+      <div class="dashboard-layout">
+        <div class="dash-main">
+          <section class="bento-modes">
+            <div class="bento-card featured" id="quickExam40">
+              <div class="bento-icon ico-blue">${I("exam", 22)}</div>
+              <div class="bento-body">
+                <div class="bento-title">Skúška · 40 otázok</div>
+                <div class="bento-sub">30 minút · známka A–FX</div>
               </div>
-            `;
-          })
-          .join("")}
+              <span class="bento-arrow">${I("arrowRight", 18)}</span>
+            </div>
+
+            <div class="bento-card" id="quickCustomQuiz">
+              <div class="bento-icon ico-violet">${I("sliders", 22)}</div>
+              <div class="bento-body">
+                <div class="bento-title">Vlastný kvíz</div>
+                <div class="bento-sub">Počet otázok, časovač a témy</div>
+              </div>
+              <span class="bento-arrow">${I("arrowRight", 18)}</span>
+            </div>
+
+            <div class="bento-card" id="quickFlashcards">
+              <div class="bento-icon ico-emerald">${I("layers", 22)}</div>
+              <div class="bento-body">
+                <div class="bento-title">Kartičky</div>
+                <div class="bento-sub">3D flashcards na rýchlu teóriu</div>
+              </div>
+              <span class="bento-arrow">${I("arrowRight", 18)}</span>
+            </div>
+
+            <div class="bento-card" id="quickInfinite">
+              <div class="bento-icon ico-amber">${I("infinity", 22)}</div>
+              <div class="bento-body">
+                <div class="bento-title">Infinite Run</div>
+                <div class="bento-sub">Combo XP · rekord ${u.zim.bestInfinite || 0}</div>
+              </div>
+              <span class="bento-arrow">${I("arrowRight", 18)}</span>
+            </div>
+          </section>
+
+          <div class="sec-header" style="margin-bottom:14px">
+            <div class="seg-group" style="display:inline-grid">
+              <button class="seg-btn ${STATE.homeTab === "topics" ? "active" : ""}" style="padding:7px 14px;font-size:12.5px" data-htab="topics">
+                Témy 1–12
+              </button>
+              <button class="seg-btn ${STATE.homeTab === "analytics" ? "active" : ""}" style="padding:7px 14px;font-size:12.5px" data-htab="analytics">
+                Čo mi ide / nejde${weakQs.length ? ` (${weakQs.length})` : ""}
+              </button>
+              <button class="seg-btn ${STATE.homeTab === "history" ? "active" : ""}" style="padding:7px 14px;font-size:12.5px" data-htab="history">
+                História (${u.zim.history.length})
+              </button>
+            </div>
+
+            ${
+              weakQs.length > 0 && STATE.homeTab === "topics"
+                ? `<button class="btn btn-danger btn-sm" id="quickWeakBtn">${I("target", 14)} Slabé miesta (${weakQs.length})</button>`
+                : `<span class="muted-sm">${totalMastered}/${DATA.questions.length} zvládnutých</span>`
+            }
+          </div>
+
+          ${mainSectionHtml}
+        </div>
+
+        <aside class="dash-side">
+          ${H.renderRewardsSidebar("zim")}
+        </aside>
       </div>
     `;
 
-    document.getElementById("goRewardsLink").onclick = () => { STATE.view = "rewards"; render(); };
+    H.bindRewardsSidebar(root, render);
+
+    root.querySelectorAll("[data-htab]").forEach((b) => {
+      b.onclick = () => { STATE.homeTab = b.dataset.htab; render(); };
+    });
+
     document.getElementById("quickExam40").onclick = () => startExam40();
     document.getElementById("quickCustomQuiz").onclick = () => {
       STATE.quizCount = "20";
@@ -282,7 +359,11 @@
       STATE.fcCat = "all"; STATE.fcFilter = "all"; initFlashcardsDeck(); STATE.view = "flashcards"; render();
     };
     document.getElementById("quickInfinite").onclick = () => { STATE.view = "infinite"; render(); };
+
     document.getElementById("quickWeakBtn")?.addEventListener("click", () => {
+      launchQuizWithPool(weakQs, "Slabé otázky", "stopwatch", "instant", false);
+    });
+    document.getElementById("btnPracticeWeak")?.addEventListener("click", () => {
       launchQuizWithPool(weakQs, "Slabé otázky", "stopwatch", "instant", false);
     });
 
@@ -306,7 +387,7 @@
   }
 
   /* ==========================================================================
-     MODERN GRAPHICAL QUIZ LAUNCHER (ZERO <SELECT> DROPDOWNS!)
+     MODERN GRAPHICAL QUIZ LAUNCHER
      ========================================================================== */
   function startExam40() {
     launchQuizWithPool(shuffle(DATA.questions).slice(0, 40), "Skúškový test (40 otázok)", "countdown", "end", true, 30 * 60);
@@ -582,7 +663,7 @@
           <button class="btn btn-ghost btn-sm" id="btnAbortQuiz">${I("arrowLeft", 15)} Ukončiť</button>
           <div class="study-meta">
             ${
-              qz.feedbackMode === "instant" && !item.answered && item.eliminated.length === 0 && u.jokers > 0
+              qz.feedbackMode === "instant" && !item.answered && item.eliminated.length === 0
                 ? `<button class="meta-pill" style="cursor:pointer" id="btnJoker">${I("sparkles", 13)} 50:50 (${u.jokers})</button>`
                 : ""
             }
@@ -668,8 +749,12 @@
       else { stopTimer(); STATE.quiz = null; STATE.view = "home"; render(); }
     };
     document.getElementById("btnJoker")?.addEventListener("click", () => {
+      if (u.jokers <= 0) {
+        H.openRewardsModal(render);
+        return;
+      }
       const wrongs = [0, 1, 2].filter((i) => i !== item.correctIdx && !item.eliminated.includes(i));
-      if (!wrongs.length || u.jokers <= 0) return;
+      if (!wrongs.length) return;
       u.jokers -= 1;
       H.saveStore();
       item.eliminated.push(wrongs[Math.floor(Math.random() * wrongs.length)]);
@@ -836,7 +921,7 @@
   }
 
   /* ==========================================================================
-     3D FLASHCARDS (CLEAN PILL FILTERS — ZERO <SELECT>)
+     3D FLASHCARDS
      ========================================================================== */
   function initFlashcardsDeck() {
     const u = H.getActiveUser();
@@ -1003,7 +1088,7 @@
   }
 
   /* ==========================================================================
-     INFINITE RUN — Graphical Segmented Setup & Survival/Zen Gameplay
+     INFINITE RUN
      ========================================================================== */
   function pickNextInf(catFilter, lastId) {
     const u = H.getActiveUser();
@@ -1148,7 +1233,7 @@
           <button class="btn btn-ghost btn-sm" id="btnStopInf">${I("arrowLeft", 15)} Ukončiť</button>
           <div class="study-meta">
             ${
-              !item.answered && item.eliminated.length === 0 && u.jokers > 0
+              !item.answered && item.eliminated.length === 0
                 ? `<button class="meta-pill" style="cursor:pointer" id="btnInfJoker">${I("sparkles", 13)} 50:50 (${u.jokers})</button>`
                 : ""
             }
@@ -1195,8 +1280,12 @@
 
     document.getElementById("btnStopInf").onclick = () => { run.over = true; render(); };
     document.getElementById("btnInfJoker")?.addEventListener("click", () => {
+      if (u.jokers <= 0) {
+        H.openRewardsModal(render);
+        return;
+      }
       const wrongs = [0, 1, 2].filter((i) => i !== item.correctIdx && !item.eliminated.includes(i));
-      if (!wrongs.length || u.jokers <= 0) return;
+      if (!wrongs.length) return;
       u.jokers -= 1; H.saveStore();
       item.eliminated.push(wrongs[Math.floor(Math.random() * wrongs.length)]);
       render();
@@ -1243,251 +1332,7 @@
   }
 
   /* ==========================================================================
-     PROGRESS — Visual Rings, Strength Bars & Multi-User Tracking
-     ========================================================================== */
-  function renderProgress(root) {
-    const u = H.getActiveUser();
-    const rows = DATA.categories.map((cat) => ({ cat, st: getUserTopicStats(u, cat.id) }));
-    const weakQs = getWeakQuestions(u);
-    const mastered = DATA.questions.filter((q) => u.zim.items[q.id]?.lastOk && u.zim.items[q.id]?.ok > 0).length;
-    const masteredPct = Math.round((mastered / DATA.questions.length) * 100);
-    const usersSorted = H.STORE.users.slice().sort((a, b) => b.xp - a.xp);
-
-    root.innerHTML = `
-      <div class="sec-header" style="margin-bottom:14px">
-        <div style="display:flex;align-items:center;gap:12px">
-          ${Ring(masteredPct, 48, 4.5, "var(--primary)", `${masteredPct}%`)}
-          <div>
-            <div style="font-size:17px;font-weight:800">Progress · ${H.escapeHtml(u.name)}</div>
-            <div class="muted-sm">Prehľad silných a slabých tém</div>
-          </div>
-        </div>
-        <button class="btn btn-secondary btn-sm" id="btnSwitchUser">${I("user", 14)} Profily</button>
-      </div>
-
-      <div class="kpi-grid">
-        <div class="kpi-box"><div class="muted-sm">Ovládané</div><div class="kpi-val">${mastered}/${DATA.questions.length}</div></div>
-        <div class="kpi-box"><div class="muted-sm">Celkové XP</div><div class="kpi-val">${u.xp}</div></div>
-        <div class="kpi-box"><div class="muted-sm">Slabé otázky</div><div class="kpi-val" style="color:${weakQs.length ? "var(--danger)" : "var(--text-main)"}">${weakQs.length}</div></div>
-        <div class="kpi-box"><div class="muted-sm">Infinite rekord</div><div class="kpi-val">${u.zim.bestInfinite || 0}</div></div>
-      </div>
-
-      <div class="sec-header"><span class="sec-label">Zvládnutie tém 1 – 12</span></div>
-      <div class="list-card" style="margin-bottom:24px">
-        ${rows
-          .map(
-            ({ cat, st }) => `
-            <div class="bar-row" data-trcat="${cat.id}">
-              <span class="ch-num" style="min-width:44px;text-align:center">${H.escapeHtml(cat.num)}</span>
-              <div style="flex:1;min-width:0;font-weight:600">${H.escapeHtml(shortTitle(cat))}</div>
-              <span class="muted-sm" style="width:52px;text-align:right">${st.accuracy !== null ? `${st.accuracy} %` : "—"}</span>
-              <div class="bar-track">
-                <div class="bar-fill" style="width:${st.pct}%;background:${st.color}"></div>
-              </div>
-              <span class="muted-sm" style="width:44px;text-align:right;font-variant-numeric:tabular-nums">${st.mastered}/${st.total}</span>
-            </div>
-          `
-          )
-          .join("")}
-      </div>
-
-      ${
-        weakQs.length > 0
-          ? `
-        <div class="sec-header">
-          <span class="sec-label">Problémové otázky (${weakQs.length})</span>
-          <button class="btn btn-primary btn-sm" id="btnPracticeWeak">Precvičiť slabé ${I("arrowRight", 14)}</button>
-        </div>
-        <div class="list-card" style="margin-bottom:24px">
-          ${weakQs
-            .slice(0, 10)
-            .map((q) => {
-              const r = u.zim.items[q.id];
-              const cat = getCat(q.c);
-              return `
-                <div style="padding:13px 18px;border-bottom:1px solid var(--border)">
-                  <div style="display:flex;justify-content:space-between;font-size:12px" class="muted-sm">
-                    <span>Téma ${H.escapeHtml(cat.num)} · ${H.escapeHtml(shortTitle(cat))}</span>
-                    <span style="color:var(--danger);font-weight:600">${r.fail}× chyba</span>
-                  </div>
-                  <div style="font-weight:600;margin:3px 0">${H.renderRichText(q.q)}</div>
-                  <div style="font-size:13px;color:var(--success)">${H.renderRichText(q.o[q.a])}</div>
-                </div>
-              `;
-            })
-            .join("")}
-        </div>
-      `
-          : ""
-      }
-
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px">
-        <div>
-          <div class="sec-header"><span class="sec-label">Používatelia na zariadení</span></div>
-          <div class="list-card">
-            ${usersSorted
-              .map((usr, i) => {
-                const inf = H.getLevelInfo(usr.xp);
-                return `
-                  <div class="row-item">
-                    <span>${i + 1}. <strong>${H.escapeHtml(usr.name)}</strong> <span class="muted-sm">· Lv. ${inf.level}</span></span>
-                    <span class="muted-sm">${usr.xp} XP</span>
-                  </div>
-                `;
-              })
-              .join("")}
-          </div>
-        </div>
-
-        <div>
-          <div class="sec-header"><span class="sec-label">Posledné testy</span></div>
-          <div class="list-card">
-            ${
-              !u.zim.history.length
-                ? `<div class="row-item"><span class="muted-sm">Zatiaľ žiadne dokončené testy.</span></div>`
-                : u.zim.history
-                    .slice(0, 6)
-                    .map(
-                      (h) => `
-                  <div class="row-item">
-                    <div>
-                      <div style="font-weight:600">${H.escapeHtml(h.title)}</div>
-                      <div class="muted-sm">${H.escapeHtml(h.date)}</div>
-                    </div>
-                    <span style="font-weight:700">${h.pct} % (${h.grade})</span>
-                  </div>
-                `
-                    )
-                    .join("")
-            }
-          </div>
-        </div>
-      </div>
-    `;
-
-    document.getElementById("btnSwitchUser").onclick = () => H.openProfileModal(render);
-    document.getElementById("btnPracticeWeak")?.addEventListener("click", () => {
-      launchQuizWithPool(weakQs, "Slabé otázky", "stopwatch", "instant", false);
-    });
-    root.querySelectorAll("[data-trcat]").forEach((el) => {
-      el.onclick = () => {
-        const cat = getCat(el.dataset.trcat);
-        launchQuizWithPool(DATA.questions.filter((q) => q.c === cat.id), `${cat.num}. ${shortTitle(cat)}`, "stopwatch", "instant", false);
-      };
-    });
-  }
-
-  /* ==========================================================================
-     REWARDS, DAILY QUESTS & SHOP
-     ========================================================================== */
-  function renderRewards(root) {
-    const u = H.getActiveUser();
-    const unlockedCount = Object.keys(u.achievements).length;
-
-    root.innerHTML = `
-      <div class="sec-header" style="margin-bottom:16px">
-        <span style="font-size:18px;font-weight:800">Odmeny &amp; Obchod</span>
-        <div style="display:flex;gap:8px">
-          <span class="stat-pill"><span style="color:#a78bfa;display:inline-flex">${I("gem", 15)}</span> ${u.crystals}</span>
-          <span class="stat-pill"><span style="color:var(--warning);display:inline-flex">${I("sparkles", 15)}</span> 50:50 × ${u.jokers}</span>
-        </div>
-      </div>
-
-      <div class="sec-header"><span class="sec-label">Denné výzvy</span></div>
-      <div class="list-card" style="margin-bottom:24px">
-        ${u.daily.quests
-          .map((q) => {
-            const pct = Math.min(100, Math.round((q.progress / q.goal) * 100));
-            return `
-              <div class="row-item">
-                <span style="flex:1;font-weight:600;${q.done ? "text-decoration:line-through;color:var(--text-muted)" : ""}">${H.escapeHtml(q.label)}</span>
-                <div class="bar-track" style="width:90px">
-                  <div class="bar-fill" style="width:${pct}%;background:${q.done ? "var(--success)" : "var(--primary)"}"></div>
-                </div>
-                <span class="muted-sm" style="font-weight:700;min-width:74px;text-align:right;color:${q.done ? "var(--success)" : "var(--primary)"}">
-                  ${q.progress}/${q.goal} · +${q.crystals}
-                </span>
-              </div>
-            `;
-          })
-          .join("")}
-      </div>
-
-      <div class="sec-header"><span class="sec-label">Obchod</span></div>
-      <div class="list-card" style="margin-bottom:24px">
-        <div class="row-item">
-          <div><div style="font-weight:600">Žolík 50:50 (+1 ks)</div><div class="muted-sm">Škrtne nesprávnu možnosť v kvíze a Infinite Rune</div></div>
-          <button class="btn btn-secondary btn-sm" id="buyJoker" ${u.crystals < 15 ? "disabled" : ""}>15 ${I("gem", 13)}</button>
-        </div>
-        <div class="row-item">
-          <div><div style="font-weight:600">2× XP Boost (15 minút)</div><div class="muted-sm">${H.isBoostActive(u) ? "Práve aktívny" : "Zdvojnásobí získané XP"}</div></div>
-          <button class="btn btn-secondary btn-sm" id="buyBoost" ${u.crystals < 30 || H.isBoostActive(u) ? "disabled" : ""}>30 ${I("gem", 13)}</button>
-        </div>
-        ${H.SHOP_THEMES.map((th) => {
-          const owned = u.unlockedThemes.includes(th.id);
-          const eq = u.equippedTheme === th.id;
-          return `
-            <div class="row-item">
-              <div style="display:flex;align-items:center;gap:11px">
-                <span style="width:16px;height:16px;border-radius:50%;background:${th.color};box-shadow:0 0 10px ${th.color}66"></span>
-                <span style="font-weight:600">${H.escapeHtml(th.name)}</span>
-              </div>
-              ${
-                eq
-                  ? `<span class="lvl-badge">Aktívna</span>`
-                  : owned
-                  ? `<button class="btn btn-ghost btn-sm" data-eqth="${th.id}">Použiť</button>`
-                  : `<button class="btn btn-secondary btn-sm" data-buyth="${th.id}" ${u.crystals < th.cost ? "disabled" : ""}>${th.cost} ${I("gem", 13)}</button>`
-              }
-            </div>
-          `;
-        }).join("")}
-      </div>
-
-      <div class="sec-header"><span class="sec-label">Odznaky (${unlockedCount}/${H.ACHIEVEMENTS.length})</span></div>
-      <div class="ach-grid">
-        ${H.ACHIEVEMENTS.map((a) => {
-          const ok = Boolean(u.achievements[a.id]);
-          return `
-            <div class="ach-item ${ok ? "unlocked" : ""}">
-              <span class="bento-icon ${ok ? "ico-blue" : ""}" style="width:40px;height:40px;border-radius:12px;background:var(--bg-surface-2)">
-                ${I("trophy", 18)}
-              </span>
-              <div style="flex:1;min-width:0">
-                <div style="display:flex;justify-content:space-between;font-weight:700;font-size:13.5px">
-                  <span>${H.escapeHtml(a.title)}</span>
-                  <span class="muted-sm">+${a.reward}</span>
-                </div>
-                <div class="muted-sm" style="font-size:12px">${H.escapeHtml(a.desc)}</div>
-              </div>
-            </div>
-          `;
-        }).join("")}
-      </div>
-    `;
-
-    document.getElementById("buyJoker").onclick = () => {
-      if (u.crystals < 15) return;
-      u.crystals -= 15; u.jokers += 1; H.saveStore(); render();
-    };
-    document.getElementById("buyBoost").onclick = () => {
-      if (u.crystals < 30 || H.isBoostActive(u)) return;
-      u.crystals -= 30; u.boostUntil = Date.now() + 15 * 60 * 1000; H.saveStore(); render();
-    };
-    root.querySelectorAll("[data-buyth]").forEach((b) => {
-      b.onclick = () => {
-        const th = H.SHOP_THEMES.find((x) => x.id === b.dataset.buyth);
-        if (!th || u.crystals < th.cost) return;
-        u.crystals -= th.cost; u.unlockedThemes.push(th.id); u.equippedTheme = th.id; H.saveStore(); render();
-      };
-    });
-    root.querySelectorAll("[data-eqth]").forEach((b) => {
-      b.onclick = () => { u.equippedTheme = b.dataset.eqth; H.saveStore(); render(); };
-    });
-  }
-
-  /* ==========================================================================
-     CHEATSHEET — Search & Clean Pill Filter Tabs
+     CHEATSHEET
      ========================================================================== */
   function renderCheatsheet(root) {
     const cs = DATA.cheatsheet;
@@ -1495,18 +1340,19 @@
     const consts = cs.constants.filter((c) => !q || c.name.toLowerCase().includes(q) || c.sym.toLowerCase().includes(q));
 
     let html = `
-      <div style="margin-bottom:14px">
-        <input type="text" id="cheatSearch" class="inp-text" style="width:100%" placeholder="Hľadať vzorec alebo fyzikálnu konštantu..." value="${H.escapeHtml(STATE.cheatQuery)}" />
-      </div>
-      <div class="pill-tabs" style="margin-bottom:20px">
-        <button class="pill-tab ${STATE.cheatSec === "all" ? "active" : ""}" data-cssec="all">Všetky okruhy</button>
-        ${cs.sections
-          .map(
-            (s) =>
-              `<button class="pill-tab ${STATE.cheatSec === s.id ? "active" : ""}" data-cssec="${s.id}">${H.escapeHtml(s.title)}</button>`
-          )
-          .join("")}
-      </div>
+      <div class="study-wrap" style="max-width:860px">
+        <div style="margin-bottom:14px">
+          <input type="text" id="cheatSearch" class="inp-text" style="width:100%" placeholder="Hľadať vzorec alebo fyzikálnu konštantu..." value="${H.escapeHtml(STATE.cheatQuery)}" />
+        </div>
+        <div class="pill-tabs" style="margin-bottom:20px">
+          <button class="pill-tab ${STATE.cheatSec === "all" ? "active" : ""}" data-cssec="all">Všetky okruhy</button>
+          ${cs.sections
+            .map(
+              (s) =>
+                `<button class="pill-tab ${STATE.cheatSec === s.id ? "active" : ""}" data-cssec="${s.id}">${H.escapeHtml(s.title)}</button>`
+            )
+            .join("")}
+        </div>
     `;
 
     if ((STATE.cheatSec === "all" || q) && consts.length) {
@@ -1548,6 +1394,7 @@
       `;
     });
 
+    html += `</div>`;
     root.innerHTML = html;
 
     const inp = document.getElementById("cheatSearch");
@@ -1578,6 +1425,7 @@
         render();
       };
     });
+    document.getElementById("hudRewardsBtn")?.addEventListener("click", () => H.openRewardsModal(render));
     document.getElementById("userProfileBtn").onclick = () => H.openProfileModal(render);
     document.getElementById("themeToggleBtn").onclick = () => { H.toggleColorMode(); syncTopbar(); };
 

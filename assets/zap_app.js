@@ -1,5 +1,5 @@
 /* ==========================================================================
-   ZAP — Modern Graphical Separate Subpage (Karel & C Programming)
+   ZAP — 2-Column Gamified Bento Separate Subpage (Karel & C Programming)
    ========================================================================== */
 (function () {
   "use strict";
@@ -20,8 +20,9 @@
 
   const STATE = {
     view: "home",
-    zapStyle: "open", // 'open' | 'mcq'
-    zapScope: "all",  // 'all' | 'pick'
+    homeTab: "topics", // 'topics' | 'analytics'
+    zapStyle: "open",
+    zapScope: "all",
     zapCat: "ZAP – Karel",
     zapCount: "15",
     timerMode: "stopwatch",
@@ -81,17 +82,7 @@
   }
 
   function syncTopbar() {
-    const u = H.getActiveUser();
-    const lv = H.getLevelInfo(u.xp);
-    document.getElementById("topUserName").textContent = u.name;
-    document.getElementById("topUserLvl").textContent = `Lv. ${lv.level}`;
-
-    const brandIcon = document.getElementById("zapBrandIcon");
-    if (brandIcon && !brandIcon.innerHTML) brandIcon.innerHTML = I("code", 16);
-
-    const themeBtn = document.getElementById("themeToggleBtn");
-    if (themeBtn) themeBtn.innerHTML = H.STORE.colorMode === "dark" ? I("sun", 16) : I("moon", 16);
-
+    H.syncHeaderHud();
     document.querySelectorAll("#zapNav .nav-link").forEach((btn) => {
       const v = btn.dataset.view;
       const isTr = ["trainer", "quiz_run", "quiz_result"].includes(STATE.view) && v === "trainer";
@@ -110,94 +101,127 @@
       case "quiz_result": renderQuizResult(root); break;
       case "flashcards": renderFlashcards(root); break;
       case "infinite": renderInfinite(root); break;
-      case "progress": renderProgress(root); break;
       default: renderHome(root);
     }
   }
 
-  /* -------------------- HOME -------------------- */
+  /* -------------------- HOME (2-COLUMN BENTO + LIVE REWARDS) -------------------- */
   function renderHome(root) {
     const u = H.getActiveUser();
-    const lv = H.getLevelInfo(u.xp);
     const masteredAll = DATA.questions.filter((q) => u.zap.items[q.id]?.lastOk && u.zap.items[q.id]?.ok > 0).length;
 
-    root.innerHTML = `
-      <section class="hero-profile">
-        <div class="hp-left">
-          ${Ring(lv.pct, 54, 5, "var(--primary)", `Lv.${lv.level}`)}
-          <div>
-            <div style="font-size:16px;font-weight:800">${H.escapeHtml(u.name)}</div>
-            <div class="muted-sm">ZAP · Karel &amp; Jazyk C</div>
-          </div>
+    const sectionHtml =
+      STATE.homeTab === "topics"
+        ? `
+        <div class="chapter-tiles">
+          ${DATA.categories
+            .map((cat, i) => {
+              const st = getZapCatStats(u, cat.id);
+              return `
+                <div class="ch-tile" data-zopen="${H.escapeHtml(cat.id)}">
+                  <div class="ch-tile-top">
+                    <span class="ch-num">0${i + 1}</span>
+                    ${Ring(st.pct, 36, 3.5, st.color, st.seen ? `${st.pct}%` : "—")}
+                  </div>
+                  <div style="padding-right:26px">
+                    <div class="ch-name">${H.escapeHtml(shortTitle(cat))}</div>
+                    <div class="muted-sm" style="font-size:11.8px;margin-top:2px">${st.mastered}/${st.total} úloh</div>
+                  </div>
+                  <button class="ch-fc-mini" data-zabc="${H.escapeHtml(cat.id)}" title="Spustiť ako A/B/C">
+                    ${I("exam", 15)}
+                  </button>
+                </div>
+              `;
+            })
+            .join("")}
         </div>
-        <div class="hp-stats">
-          <div class="stat-pill"><span style="color:var(--primary);display:inline-flex">${I("zap", 15)}</span> ${u.xp} XP</div>
-          <div class="stat-pill"><span style="color:var(--success);display:inline-flex">${I("target", 15)}</span> ${masteredAll}/${DATA.questions.length}</div>
-        </div>
-      </section>
-
-      <section class="bento-modes">
-        <div class="bento-card featured" id="zapQuickCode">
-          <div class="bento-icon ico-blue">${I("code", 22)}</div>
-          <div class="bento-body">
-            <div class="bento-title">Písanie kódu</div>
-            <div class="bento-sub">Dopisovanie výrazov a funkcií v C</div>
-          </div>
-          <span class="bento-arrow">${I("arrowRight", 18)}</span>
-        </div>
-
-        <div class="bento-card" id="zapQuickAbc">
-          <div class="bento-icon ico-violet">${I("exam", 22)}</div>
-          <div class="bento-body">
-            <div class="bento-title">Kvíz A/B/C</div>
-            <div class="bento-sub">Rýchly výber možností s časovačom</div>
-          </div>
-          <span class="bento-arrow">${I("arrowRight", 18)}</span>
-        </div>
-
-        <div class="bento-card" id="zapQuickFc">
-          <div class="bento-icon ico-emerald">${I("layers", 22)}</div>
-          <div class="bento-body">
-            <div class="bento-title">Kartičky</div>
-            <div class="bento-sub">3D flashcards so vzorovým kódom</div>
-          </div>
-          <span class="bento-arrow">${I("arrowRight", 18)}</span>
-        </div>
-
-        <div class="bento-card" id="zapQuickInf">
-          <div class="bento-icon ico-amber">${I("infinity", 22)}</div>
-          <div class="bento-body">
-            <div class="bento-title">Infinite Run</div>
-            <div class="bento-sub">Survival beh · rekord ${u.zap.bestInfinite || 0}</div>
-          </div>
-          <span class="bento-arrow">${I("arrowRight", 18)}</span>
-        </div>
-      </section>
-
-      <div class="sec-header"><span class="sec-label">Okruhy ZAP (${DATA.questions.length} úloh)</span></div>
-      <div class="chapter-tiles">
-        ${DATA.categories
-          .map((cat, i) => {
-            const st = getZapCatStats(u, cat.id);
-            return `
-              <div class="ch-tile" data-zopen="${H.escapeHtml(cat.id)}">
-                <div class="ch-tile-top">
+      `
+        : `
+        <div class="list-card">
+          ${DATA.categories
+            .map((cat, i) => {
+              const st = getZapCatStats(u, cat.id);
+              return `
+                <div class="bar-row" data-zopen="${H.escapeHtml(cat.id)}">
                   <span class="ch-num">0${i + 1}</span>
-                  ${Ring(st.pct, 36, 3.5, st.color, st.seen ? `${st.pct}%` : "—")}
+                  <div style="flex:1;font-weight:600">${H.escapeHtml(shortTitle(cat))}</div>
+                  <span class="muted-sm" style="width:52px;text-align:right">${st.acc !== null ? `${st.acc} %` : "—"}</span>
+                  <div class="bar-track"><div class="bar-fill" style="width:${st.pct}%;background:${st.color}"></div></div>
+                  <span class="muted-sm" style="width:44px;text-align:right">${st.mastered}/${st.total}</span>
                 </div>
-                <div style="padding-right:26px">
-                  <div class="ch-name">${H.escapeHtml(shortTitle(cat))}</div>
-                  <div class="muted-sm" style="font-size:11.8px;margin-top:2px">${st.mastered}/${st.total} úloh</div>
-                </div>
-                <button class="ch-fc-mini" data-zabc="${H.escapeHtml(cat.id)}" title="Spustiť ako A/B/C">
-                  ${I("exam", 15)}
-                </button>
+              `;
+            })
+            .join("")}
+        </div>
+      `;
+
+    root.innerHTML = `
+      <div class="dashboard-layout">
+        <div class="dash-main">
+          <section class="bento-modes">
+            <div class="bento-card featured" id="zapQuickCode">
+              <div class="bento-icon ico-blue">${I("code", 22)}</div>
+              <div class="bento-body">
+                <div class="bento-title">Písanie kódu</div>
+                <div class="bento-sub">Dopisovanie výrazov a funkcií v C</div>
               </div>
-            `;
-          })
-          .join("")}
+              <span class="bento-arrow">${I("arrowRight", 18)}</span>
+            </div>
+
+            <div class="bento-card" id="zapQuickAbc">
+              <div class="bento-icon ico-violet">${I("exam", 22)}</div>
+              <div class="bento-body">
+                <div class="bento-title">Kvíz A/B/C</div>
+                <div class="bento-sub">Rýchly výber možností s časovačom</div>
+              </div>
+              <span class="bento-arrow">${I("arrowRight", 18)}</span>
+            </div>
+
+            <div class="bento-card" id="zapQuickFc">
+              <div class="bento-icon ico-emerald">${I("layers", 22)}</div>
+              <div class="bento-body">
+                <div class="bento-title">Kartičky</div>
+                <div class="bento-sub">3D flashcards so vzorovým kódom</div>
+              </div>
+              <span class="bento-arrow">${I("arrowRight", 18)}</span>
+            </div>
+
+            <div class="bento-card" id="zapQuickInf">
+              <div class="bento-icon ico-amber">${I("infinity", 22)}</div>
+              <div class="bento-body">
+                <div class="bento-title">Infinite Run</div>
+                <div class="bento-sub">Survival beh · rekord ${u.zap.bestInfinite || 0}</div>
+              </div>
+              <span class="bento-arrow">${I("arrowRight", 18)}</span>
+            </div>
+          </section>
+
+          <div class="sec-header" style="margin-bottom:14px">
+            <div class="seg-group" style="display:inline-grid">
+              <button class="seg-btn ${STATE.homeTab === "topics" ? "active" : ""}" style="padding:7px 14px;font-size:12.5px" data-zhtab="topics">
+                Okruhy ZAP
+              </button>
+              <button class="seg-btn ${STATE.homeTab === "analytics" ? "active" : ""}" style="padding:7px 14px;font-size:12.5px" data-zhtab="analytics">
+                Zvládnutie okruhov
+              </button>
+            </div>
+            <span class="muted-sm">${masteredAll}/${DATA.questions.length} zvládnutých</span>
+          </div>
+
+          ${sectionHtml}
+        </div>
+
+        <aside class="dash-side">
+          ${H.renderRewardsSidebar("zap")}
+        </aside>
       </div>
     `;
+
+    H.bindRewardsSidebar(root, render);
+
+    root.querySelectorAll("[data-zhtab]").forEach((b) => {
+      b.onclick = () => { STATE.homeTab = b.dataset.zhtab; render(); };
+    });
 
     document.getElementById("zapQuickCode").onclick = () => startZapQuiz(shuffle(DATA.questions).slice(0, 15), "ZAP Dopisovanie", "open", "stopwatch");
     document.getElementById("zapQuickAbc").onclick = () => startZapQuiz(shuffle(DATA.questions).slice(0, 20), "ZAP Kvíz A/B/C", "mcq", "stopwatch");
@@ -612,48 +636,10 @@
     });
   }
 
-  /* -------------------- PROGRESS -------------------- */
-  function renderProgress(root) {
-    const u = H.getActiveUser();
-    const masteredAll = DATA.questions.filter((q) => u.zap.items[q.id]?.lastOk && u.zap.items[q.id]?.ok > 0).length;
-    const pctAll = Math.round((masteredAll / DATA.questions.length) * 100);
-
-    root.innerHTML = `
-      <div class="sec-header" style="margin-bottom:16px">
-        <div style="display:flex;align-items:center;gap:12px">
-          ${Ring(pctAll, 48, 4.5, "var(--primary)", `${pctAll}%`)}
-          <div>
-            <div style="font-size:17px;font-weight:800">ZAP Progress · ${H.escapeHtml(u.name)}</div>
-            <div class="muted-sm">${masteredAll} z ${DATA.questions.length} úloh zvládnutých</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="list-card">
-        ${DATA.categories
-          .map((cat, i) => {
-            const st = getZapCatStats(u, cat.id);
-            return `
-              <div class="bar-row" data-ztr="${H.escapeHtml(cat.id)}">
-                <span class="ch-num">0${i + 1}</span>
-                <div style="flex:1;font-weight:600">${H.escapeHtml(shortTitle(cat))}</div>
-                <span class="muted-sm" style="width:52px;text-align:right">${st.acc !== null ? `${st.acc} %` : "—"}</span>
-                <div class="bar-track"><div class="bar-fill" style="width:${st.pct}%;background:${st.color}"></div></div>
-                <span class="muted-sm" style="width:44px;text-align:right">${st.mastered}/${st.total}</span>
-              </div>
-            `;
-          })
-          .join("")}
-      </div>
-    `;
-    root.querySelectorAll("[data-ztr]").forEach((el) => {
-      el.onclick = () => startZapQuiz(DATA.questions.filter((q) => q.c === el.dataset.ztr), el.dataset.ztr, "open", "stopwatch");
-    });
-  }
-
   document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("zapBrandHome").onclick = () => { stopTimer(); STATE.view = "home"; render(); };
     document.querySelectorAll("#zapNav .nav-link").forEach((b) => (b.onclick = () => { stopTimer(); STATE.view = b.dataset.view; render(); }));
+    document.getElementById("hudRewardsBtn")?.addEventListener("click", () => H.openRewardsModal(render));
     document.getElementById("userProfileBtn").onclick = () => H.openProfileModal(render);
     document.getElementById("themeToggleBtn").onclick = () => { H.toggleColorMode(); syncTopbar(); };
     render();

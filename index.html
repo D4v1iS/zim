@@ -3,37 +3,44 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ZIM — Kvíz, Flashcards &amp; Infinite Run</title>
+  <title>ZIM — Materiálové inžinierstvo FEI</title>
   <link rel="stylesheet" href="vendor/katex/katex.min.css" />
-  <link rel="stylesheet" href="assets/styles.css?v=5" />
+  <link rel="stylesheet" href="assets/styles.css?v=6" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand-group">
-        <div class="brand" id="brandHome">
-          <span class="brand-mark" id="brandMarkIcon"></span>
-          <span>ZIM</span>
-        </div>
-        <a href="zap.html" class="subpage-link" title="Oddelená podstránka pre ZAP">ZAP ↗</a>
+  <header class="floating-header">
+    <div class="header-bar">
+      <div class="subject-dock" aria-label="Prepínač predmetov">
+        <button class="subj-pill active" id="brandHome" type="button" title="ZIM — Základy inžinierstva materiálov">
+          <span class="subj-emblem" id="brandMarkIcon"></span>
+          <span class="subj-name">ZIM</span>
+          <span class="subj-dot"></span>
+        </button>
+        <a href="zap.html" class="subj-pill" title="Prepnúť na podstránku ZAP (Karel &amp; C)">
+          <span class="subj-emblem" id="zapSwitchIcon"></span>
+          <span class="subj-name">ZAP</span>
+        </a>
       </div>
 
-      <nav class="main-nav" id="mainNav">
-        <button class="nav-link active" data-view="home">Prehľad</button>
-        <button class="nav-link" data-view="quiz_setup">Kvíz</button>
-        <button class="nav-link" data-view="flashcards">Kartičky</button>
-        <button class="nav-link" data-view="infinite">Infinite</button>
-        <button class="nav-link" data-view="progress">Progress</button>
-        <button class="nav-link" data-view="rewards">Odmeny</button>
-        <button class="nav-link" data-view="cheatsheet">Vzorce</button>
+      <nav class="nav-capsule" id="mainNav" aria-label="Režimy štúdia">
+        <button class="nav-link active" data-view="home"><span class="nav-ico" data-navico="home"></span><span>Prehľad</span></button>
+        <button class="nav-link" data-view="quiz_setup"><span class="nav-ico" data-navico="exam"></span><span>Kvíz</span></button>
+        <button class="nav-link" data-view="flashcards"><span class="nav-ico" data-navico="layers"></span><span>Kartičky</span></button>
+        <button class="nav-link" data-view="infinite"><span class="nav-ico" data-navico="infinity"></span><span>Infinite</span></button>
+        <button class="nav-link" data-view="cheatsheet"><span class="nav-ico" data-navico="book"></span><span>Vzorce</span></button>
       </nav>
 
-      <div class="topbar-right">
-        <button class="profile-trigger" id="userProfileBtn" title="Prepnúť alebo vytvoriť profil">
+      <div class="hud-cluster">
+        <button class="hud-gem-btn" id="hudRewardsBtn" type="button" title="Odmeny, obchod a odznaky">
+          <span class="gem-ico" id="hudGemIcon"></span>
+          <span id="topCrystals">20</span>
+          <span class="boost-pill hidden" id="topBoostTag">2×</span>
+        </button>
+        <button class="profile-trigger" id="userProfileBtn" type="button" title="Prepnúť alebo upraviť profil">
           <span id="topUserName">Študent</span>
           <span class="lvl-tag" id="topUserLvl">Lv. 1</span>
         </button>
-        <button class="icon-btn" id="themeToggleBtn" title="Prepnúť vzhľad"></button>
+        <button class="icon-btn" id="themeToggleBtn" type="button" title="Prepnúť tmavý / svetlý režim"></button>
       </div>
     </div>
   </header>
@@ -41,9 +48,10 @@
   <main class="container" id="appRoot"></main>
 
   <script src="vendor/katex/katex.min.js"></script>
-  <script src="assets/icons.js?v=5"></script>
-  <script src="data/zim_data.js?v=5"></script>
-  <script src="assets/gamification.js?v=5"></script>
-  <script src="assets/zim_app.js?v=5"></script>
+  <script src="assets/icons.js?v=6"></script>
+  <script src="assets/ambient.js?v=6"></script>
+  <script src="data/zim_data.js?v=6"></script>
+  <script src="assets/gamification.js?v=6"></script>
+  <script src="assets/zim_app.js?v=6"></script>
 </body>
 </html>
